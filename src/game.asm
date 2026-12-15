@@ -82,12 +82,6 @@ VBlankWork subroutine
     sta COLUPF
     lda ColBG,x
     sta COLUBK
-    lda flash
-    beq .noFlash
-    dec flash
-    lda #$0E
-    sta COLUBK
-.noFlash
     lda won
     beq .notWon
     lda frame
@@ -132,15 +126,23 @@ VBlankWork subroutine
     lda PlayerHi,x
     sbc #0
     sta pptr+1
-    lda px
-    ldx face
+    lda face
+    and #8
     beq .right
+    lda px
     sec
     sbc #8-PW               ; mirrored: the sprite's empty columns are on its left now
+    jmp .place
 .right
+    lda px
+.place
     ldx #0
     jsr PosObj
     lda shx
+    ldx shn
+    bne .mx
+    lda #HUD_X              ; no shot: any x in range (PosObj's divide loop must not run away)
+.mx
     clc
     adc #CURADJ             ; (a missile strobe, like the ball's, lands a pixel left of a player's)
     ldx #2                  ; PosObj reaches RESM0 / HMM0 with X = 2
@@ -227,6 +229,7 @@ Logic subroutine
 .move
     jsr MovePlayer
 .after
+    jsr ShotTick
     jsr Pickup
 .moved
     lda gate
@@ -341,7 +344,7 @@ DropItem subroutine         ; hold + down: put the selected item on the floor, w
 .rowOk
     sta dropR
 .try                        ; one floor object per row: the kernel only draws one
-    ldx #4
+    ldx #5
 .scan
     cpx iter
     beq .next
@@ -388,7 +391,7 @@ DropItem subroutine         ; hold + down: put the selected item on the floor, w
     rts
 
 Pickup subroutine           ; walking onto a floor object: take it, or touch the checkpoint
-    ldx #4
+    ldx #5
 .slot
     lda fid,x
     bne .live
@@ -498,7 +501,9 @@ Spend subroutine            ; one use of the selected item; the last one takes i
 
 UseItem subroutine
     lda nInv
-    beq .no
+    bne .have
+    rts
+.have
     ldx sel
     lda inv,x
     and #$0F
@@ -508,13 +513,36 @@ UseItem subroutine
     beq .whip
     cmp #ID_TORCH
     beq .torch
-    lda #SFX_OK             ; the gem does nothing yet
+    cmp #ID_REVOLVER
+    beq .gun
+    lda #SFX_OK
     jmp PlaySfx
-.whip
-    lda #6
-    sta flash
-    lda #SFX_USE
-    jmp PlaySfx
+.whip                       ; a short throw, left or right the way he faces, that comes back (a boomerang)
+    lda shn
+    bne .no                 ; one shot at a time
+    ldx #BTN_RIGHT|SH_BOOM
+    lda face
+    and #8
+    beq .throw
+    ldx #BTN_LEFT|SH_BOOM
+.throw
+    lda #SHOT_STEPS_W
+    jmp ShotStart
+.gun                        ; a long shot the way he last moved, diagonals too
+    lda shn
+    bne .no
+    lda face
+    and #$F0
+    tax
+    bne .aimed
+    ldx #BTN_RIGHT          ; he has not moved yet: the way he faces
+    lda face
+    and #8
+    beq .aimed
+    ldx #BTN_LEFT
+.aimed
+    lda #SHOT_STEPS_G
+    jmp ShotStart
 .torch                      ; three uses
     lda torch
     eor #1
@@ -542,6 +570,187 @@ UseItem subroutine
 .no
     lda #SFX_NO
     jmp PlaySfx
+
+; ---- the shot: missile 0 (see kernel.asm). One at a time. shd: direction bits (BTN_*), SH_BOOM = comes back, SH_BACK = on its way
+; back. shn counts the steps it has left (the boomerang then turns, with shn = $FF as a leash). The TIA reports a wall
+; (CXM0FB) for the frame just drawn, like the player's; enemies will be hit here too (CXM0P bit 7 = player 1).
+ShotStart subroutine        ; X = shd, A = steps: at his hand
+    sta shn
+    stx shd
+    lda px
+    clc
+    adc #2
+    sta shx
+    lda shd
+    and #BTN_RIGHT
+    beq .noR
+    lda px
+    clc
+    adc #PW
+    sta shx
+.noR
+    lda shd
+    and #BTN_LEFT
+    beq .noL
+    lda px
+    sec
+    sbc #2
+    sta shx
+.noL
+    lda py
+    clc
+    adc #13
+    sta shy
+    lda shd
+    and #BTN_UP
+    beq .noU
+    lda py
+    sec
+    sbc #2
+    bcs .upOk
+    lda #0
+.upOk
+    sta shy
+.noU
+    lda shd
+    and #BTN_DOWN
+    beq .noD
+    lda py
+    clc
+    adc #PH
+    sta shy
+.noD
+    lda #SFX_USE
+    jmp PlaySfx
+
+ShotTick subroutine
+    lda shn
+    beq .rts
+    ldx #SHOT_SPEED_G
+    lda shd
+    and #SH_BOOM
+    beq .speed
+    ldx #SHOT_SPEED_W
+.speed
+    stx tmp                 ; pixels per frame (tmp is free here, the pattern pointer is set later in the vblank)
+    lda shd
+    and #SH_BACK
+    bne .back
+    bit CXM0FB              ; ---- on its way out
+    bmi .turn               ; a wall
+    lda shd
+    and #BTN_RIGHT
+    beq .noR
+    lda shx
+    clc
+    adc tmp
+    sta shx
+.noR
+    lda shd
+    and #BTN_LEFT
+    beq .noL
+    lda shx
+    sec
+    sbc tmp
+    sta shx
+.noL
+    lda shd
+    and #BTN_DOWN
+    beq .noD
+    lda shy
+    clc
+    adc tmp
+    sta shy
+.noD
+    lda shd
+    and #BTN_UP
+    beq .noU
+    lda shy
+    sec
+    sbc tmp
+    sta shy
+.noU
+    lda shx                 ; the edges of the screen end it like a wall
+    sec
+    sbc #8
+    cmp #SHOT_MAXX
+    bcs .turn
+    lda shy
+    sec
+    sbc #2
+    cmp #SHOT_MAXY
+    bcs .turn
+    dec shn
+    bne .rts
+.turn                       ; out of range or hit something: a bullet is gone, the boomerang turns back
+    lda shd
+    and #SH_BOOM
+    beq .die
+    lda shd
+    ora #SH_BACK
+    sta shd
+    lda #$FF
+    sta shn
+.rts
+    rts
+.die
+    lda #0
+    sta shn
+    rts
+.back                       ; ---- coming home to his hand, through anything
+    dec shn
+    beq .die
+    lda px
+    clc
+    adc #2
+    cmp shx
+    beq .xDone
+    bcc .xLeft
+    lda shx
+    clc
+    adc tmp
+    sta shx
+    jmp .xDone
+.xLeft
+    lda shx
+    sec
+    sbc tmp
+    sta shx
+.xDone
+    lda py
+    clc
+    adc #13
+    cmp shy
+    beq .yDone
+    bcc .yUp
+    lda shy
+    clc
+    adc tmp
+    sta shy
+    jmp .yDone
+.yUp
+    lda shy
+    sec
+    sbc tmp
+    sta shy
+.yDone
+    lda shx                 ; caught: within 3 pixels across and 7 lines up or down of his hand
+    sec
+    sbc px
+    clc
+    adc #1
+    cmp #7
+    bcs .rts
+    lda shy
+    sec
+    sbc py
+    sec
+    sbc #6
+    cmp #15
+    bcs .rts
+    lda #SFX_PICK
+    jsr PlaySfx
+    jmp .die
 
 ; ---- movement
 ; Walls are the TIA's job. He moves one pixel on each held axis per frame; the frame is drawn there; the next Logic
@@ -670,6 +879,15 @@ MovePlayer subroutine
     beq .step
     inc py
 .step
+    lda moving              ; face: bit 3 mirrors the sprite; the high nibble keeps the last direction he moved
+    and #$F0                ; (standing still keeps it)
+    beq .keep
+    sta tmp
+    lda face
+    and #$0F
+    ora tmp
+    sta face
+.keep
 .rts
     rts
 
@@ -681,7 +899,7 @@ BuildRows subroutine
     sta rowItem,x
     dex
     bpl .clear
-    ldx #4
+    ldx #5
 .slot
     lda fid,x
     beq .next
@@ -780,7 +998,7 @@ NewGame subroutine          ; defaults into RAM and into the key. Bank 0 drives,
 LoadRoom subroutine         ; walls, fixed objects and the world items of room `room`
     FAR 7, LoadWalls
     lda #0
-    ldx #4
+    ldx #5
 .clear
     sta fid,x
     dex
@@ -789,13 +1007,13 @@ LoadRoom subroutine         ; walls, fixed objects and the world items of room `
     FAR 1, LoadItems
     rts
 
-FreeSlot subroutine         ; X = first free floor slot, 0 if all four are taken
+FreeSlot subroutine         ; X = first free floor slot, 0 if all five are taken
     ldx #1
 .look
     lda fid,x
     beq .rts
     inx
-    cpx #5
+    cpx #6
     bcc .look
     ldx #0
 .rts

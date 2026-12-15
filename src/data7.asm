@@ -6,13 +6,13 @@
 ; ==============================================================================
     include "../gen/rooms.inc"
 
-; items by id: 1 key, 2 whip, 3 torch, 4 gem. The start of a new game, as the entries in the key:
+; items by id: 1 key, 2 whip, 3 torch, 4 revolver. The start of a new game, as the entries in the key:
 ; id | uses << 4 (7 = no limit), room, screen x - BIAS, row
 ItemDefaults:
     .byte ID_KEY   | 1<<4, 0, 100-BIAS, 14
     .byte ID_WHIP  | 7<<4, 0,  32-BIAS, 11
     .byte ID_TORCH | 3<<4, 0, 120-BIAS,  6
-    .byte ID_GEM   | 7<<4, 1,  60-BIAS,  3      ; room 1 does not exist yet: in the key, never in RAM
+    .byte ID_REVOLVER | 7<<4, 0, 130-BIAS, 3
 
 ; fixed objects of the rooms: room, id, screen x - BIAS, row. $FF ends the list.
 StaticObjs:
@@ -72,9 +72,9 @@ LoadStatic subroutine       ; the fixed objects of room `room` into free floor s
     lda fid,x
     beq .free
     inx
-    cpx #5
+    cpx #6
     bcc .look
-    bcs .skip               ; all four slots taken
+    bcs .skip               ; all five slots taken
 .free
     lda StaticObjs+1,y
     ora #$80                ; loaded unarmed: you may be standing on it (a save was just loaded)

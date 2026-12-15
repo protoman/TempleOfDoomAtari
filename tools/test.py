@@ -35,7 +35,7 @@ class Game:
         return [b & 15 for b in self.inv()]
 
     def floor(self):
-        return {self.var("fid", s) & 15: s for s in range(1, 5) if self.var("fid", s)}
+        return {self.var("fid", s) & 15: s for s in range(1, 6) if self.var("fid", s)}
 
     def mem(self, off, n=1):
         return list(self.e.key.mem[SK + off:SK + off + n])
@@ -89,10 +89,10 @@ e = g.e
 lines = [f[0] for f in e.frames[-3:]]
 check("262 lines per frame", lines == [262, 262, 262], lines)
 check("192 picture lines", len(e.frames[-1][1]) == 192)
-check("a blank key gets a new game written", g.mem(0, 2) == [ord("T"), ord("D")] and g.mem(2) == [1], g.mem(0, 8))
+check("a blank key gets a new game written", g.mem(0, 2) == [ord("T"), ord("D")] and g.mem(2) == [2], g.mem(0, 8))
 check("the world items are in the key", g.entry(1) == [0x11, 0, 100 - 24, 14] and g.entry(3) == [0x33, 0, 120 - 24, 6], (g.entry(1), g.entry(3)))
 check("starts at the saved position", (g.var("px"), g.var("py")) == (76, 128))
-check("only this room's items are in RAM (the gem is in room 1)", set(g.floor()) == {1, 2, 3, 5} and g.entry(4)[1] == 1, (g.floor(), g.entry(4)))
+check("all five floor objects are in RAM", set(g.floor()) == {1, 2, 3, 4, 5}, g.floor())
 check("starts with an empty inventory", g.var("nInv") == 0)
 
 # ---- walls
@@ -134,12 +134,12 @@ g.go(y=100)
 g.go(x=120)
 g.go(y=36)
 check("picks up the torch", g.ids() == [1, 2, 3], g.inv())
-check("picked ones leave the floor", set(g.floor()) == {5}, g.floor())
+check("picked ones leave the floor", set(g.floor()) == {4, 5}, g.floor())
 
 # ---- the button works on release
 check("selection starts at slot 0", g.var("sel") == 0)
 e.frame("fire")
-check("fire down uses nothing yet", g.var("torch") == 0 and g.var("flash") == 0 and g.var("gate") == 0)
+check("fire down uses nothing yet", g.var("torch") == 0 and g.var("gate") == 0)
 e.frame("fire", "right")
 check("hold + right changes the item", g.var("sel") == 1, g.var("sel"))
 e.frame("fire")
@@ -151,7 +151,7 @@ e.frame("fire", "left")
 check("does not walk while holding fire", g.var("px") == x0, f"{x0} -> {g.var('px')}")
 e.frame()
 e.frame()
-check("release after changing does nothing", g.var("torch") == 0 and g.var("flash") == 0 and g.var("gate") == 0)
+check("release after changing does nothing", g.var("torch") == 0 and g.var("gate") == 0)
 
 while g.var("sel") != 2:
     e.frame("fire", "right")
@@ -265,7 +265,7 @@ check("... and does not come back", 1 not in g.floor() and g.var("nInv") == 0 an
 # ---------------------------------------------------------------- power-up in any bank
 for b in range(8):
     g = Game(bank=b)
-    check(f"boots when the console powers up in bank {b}", g.var("px") == 76 and g.mem(0, 2) == [ord("T"), ord("D")] and set(g.floor()) == {1, 2, 3, 5},
+    check(f"boots when the console powers up in bank {b}", g.var("px") == 76 and g.mem(0, 2) == [ord("T"), ord("D")] and set(g.floor()) == {1, 2, 3, 4, 5},
           (g.var("px"), g.mem(0, 2)))
 
 # ---------------------------------------------------------------- a real power cycle keeps the save
@@ -284,7 +284,7 @@ e.run(120)
 g2 = Game(keymem=e.key.mem)                  # a new machine: empty RAM, same SaveKey
 check("power cycle: back where the checkpoint saved you", (g2.var("px"), g2.var("py")) == (130, 128), (g2.var("px"), g2.var("py")))
 check("power cycle: with the inventory", g2.inv() == [0x11, 0x72, 0x33], g2.inv())
-check("power cycle: and the carried items are not on the floor", set(g2.floor()) == {5}, g2.floor())
+check("power cycle: and the carried items are not on the floor", set(g2.floor()) == {4, 5}, g2.floor())
 
 # ---- Stella powers the RIOT up with random registers: SWBCNT bits set make SWCHB read 0 (SELECT "held")
 g = Game()
@@ -356,8 +356,8 @@ for y in (24, 36, 60, 78, 96, 104, 112):
                 e.wsync_log = []
                 f = e.frame(*held)
                 ws, e.wsync_log = e.wsync_log, None
-                slack = min(75 - c for _, c in ws)
-                if f[0] != 262 or slack < worst[0]:
+                slack = min(75 - c for l, c in ws if l >= ws[0][0] + 40)   # the picture: a line that overruns there shows. (The
+                if f[0] != 262 or slack < worst[0]:                         # positioning lines of the vblank are paced by its timer)
                     worst = (slack if f[0] == 262 else -1, (x, y, moving, face, held, f[0]))
 check(f"every scanline keeps at least {MIN_SLACK} spare cycles (worst: {worst[0]})", worst[0] >= MIN_SLACK, worst[1])
 
@@ -510,7 +510,7 @@ def shot_scene(x, y, px=20, py=128, held=()):
     g = Game()
     e = g.e
     e.run(70)
-    for n, v in (("px", px), ("py", py), ("opx", px), ("opy", py), ("shx", x), ("shy", y), ("shn", 1)):
+    for n, v in (("px", px), ("py", py), ("opx", px), ("opy", py), ("shx", x), ("shy", y), ("shn", 250), ("shd", 0)):
         g.poke(n, v)
     e.run(2)
     e.wsync_log = []
@@ -527,6 +527,57 @@ for x, y in ((80, 60), (60, 17), (110, 100), (30, 150)):
     first = log[0][0]
     slack = min(75 - c for l, c in log if l >= first + 40)
     check(f"shot at ({x},{y}): drawn at x {xs[:1]}-{xs[-1:]}, frame {f[0]}, spare cycles {slack}", xs[:1] == [x] and xs[-1:] == [x + 1] and f[0] == 262 and slack >= 4, (xs, f[0], slack))
+
+# ---- the weapons: whip = boomerang left/right, revolver = long shot the way he last moved (8 directions)
+def armed(items, px=60, py=100):
+    g = Game()
+    g.e.run(10)
+    for i, b in enumerate(items):
+        g.poke("inv", b, i)
+    g.poke("nInv", len(items))
+    g.poke("px", px); g.poke("py", py); g.poke("opx", px); g.poke("opy", py)
+    return g
+def shoot(g):
+    g.e.frame("fire"); g.e.frame()
+    path = []
+    for _ in range(200):
+        g.e.frame()
+        path.append((g.var("shx"), g.var("shy"), g.var("shn"), g.var("shd")))
+        if g.var("shn") == 0:
+            break
+    return path
+for name, keys, start, want in (("up and right", ("up", "right"), (60, 100), 0x90), ("left", ("left",), (60, 100), 0x40),
+                                ("down and left", ("down", "left"), (100, 40), 0x60), ("up", ("up",), (60, 100), 0x10)):
+    g = armed([0x74], *start)
+    for _ in range(5):
+        g.e.frame(*keys)
+    for _ in range(3):
+        g.e.frame()                     # standing still keeps the last direction
+    path = shoot(g)
+    xs = [p[0] for p in path]; ys = [p[1] for p in path]
+    moved = (xs[-1] - xs[0], ys[-1] - ys[0])
+    ok = path[0][3] == want and path[-1][2] == 0 and len(path) > 10
+    ok = ok and ((moved[0] > 0) == bool(want & 0x80)) and ((moved[0] < 0) == bool(want & 0x40))
+    ok = ok and ((moved[1] < 0) == bool(want & 0x10)) and ((moved[1] > 0) == bool(want & 0x20))
+    check(f"revolver fires {name} and the shot ends", ok, (hex(path[0][3]), moved, len(path)))
+g = armed([0x74])
+g.e.frame("fire"); g.e.frame()
+n1 = g.var("shn")
+g.e.frame("fire"); g.e.frame()
+check("only one shot at a time (a second use does not restart it)", g.var("shn") == n1 - 2, (n1, g.var("shn")))
+g = armed([0x72])
+path = shoot(g)
+xs = [p[0] for p in path]
+check("the whip goes right, turns and comes back to his hand", max(xs) > xs[0] + 20 and abs(xs[-1] - (60 + 2)) < 8 and path[-1][2] == 0, (xs[0], max(xs), xs[-1], len(path)))
+check("... and it is short ranged (a boomerang)", max(xs) - xs[0] < 50, max(xs) - xs[0])
+g = armed([0x72]); g.poke("face", 8)
+path = shoot(g)
+check("facing left the whip goes left", min(p[0] for p in path) < path[0][0] - 20, path[0])
+# an old save (version 1, with the gem) is not read: a new game with the revolver on the floor
+g = Game()
+g.e.key.mem[SK + 2] = 1
+g2 = Game(keymem=g.e.key.mem)
+check("an old save is replaced by a new game with the revolver", 4 in g2.floor() and g2.mem(2) == [2], (g2.floor(), g2.mem(0, 4)))
 
 e.image(str(ROOT / "shots/test_end.png"))
 print("\n%d failed" % len(failed) if failed else "\nall passed")

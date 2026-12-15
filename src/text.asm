@@ -57,7 +57,9 @@ MSG_SAVED   = 2
 MessageFrames subroutine    ; the frame count is in RAM, not pushed: this is on the deepest stack path (the save)
     sty dropR
 .frame
-    jsr MessageFrame
+    jsr MessageTop
+    jsr SaveStepRun         ; a pending checkpoint save does one step here, in the blank top of the screen
+    jsr MessageRest         ; (called from this level, not from inside MessageFrame: two bytes less stack)
     lda dropR
     bne .counted
     lda SWCHB
@@ -70,7 +72,7 @@ MessageFrames subroutine    ; the frame count is in RAM, not pushed: this is on 
 .done
     rts
 
-MessageFrame subroutine     ; one whole 262 line frame of message `msg`
+MessageTop subroutine       ; the first part of a 262 line frame of message `msg`: sync, vblank, picture on
     lda #2
     sta VBLANK
     sta VSYNC
@@ -105,8 +107,9 @@ MessageFrame subroutine     ; one whole 262 line frame of message `msg`
     sta TIM64T
     ldx msg
     lda MsgCol,x
-    jsr TextColor
-    jsr SaveStepRun         ; a pending checkpoint save does one step here, in the blank top of the screen
+    jmp TextColor
+
+MessageRest subroutine      ; ... and the rest: the timer says when the text starts, then the text, then the overscan
     ldx msg
     lda MsgWait,x           ; ... and then the timer says when the text starts (never later than the step ends)
 .top

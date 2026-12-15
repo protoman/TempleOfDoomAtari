@@ -36,6 +36,14 @@ REARM_Y     = 16        ; left/right and up/down
 GRACE_FRAMES = 60      ; RESET is ignored this long after boot
 CURADJ      = 1         ; the ball strobe lands a pixel left of a player's: the cursor x is adjusted
 SHOT_W      = $10       ; NUSIZ0 bits 4-5: the missile is 2 pixels wide
+SH_BOOM     = 1         ; shd: a boomerang (the whip's), comes back
+SH_BACK     = 2         ; shd: on its way back
+SHOT_STEPS_W = 18       ; frames out for the whip (at 2 pixels: 36)
+SHOT_SPEED_W = 2
+SHOT_STEPS_G = 80       ; frames for a bullet (at 3 pixels: 240, so the wall or the edge ends it)
+SHOT_SPEED_G = 3
+SHOT_MAXX   = 142       ; x - 8 below this: inside the room
+SHOT_MAXY   = 154       ; y - 2 below this
 HUD_X       = 48        ; left edge of the first of the six HUD glyphs
 
 ; ---- colours (NTSC)
@@ -51,7 +59,7 @@ COL_CANCEL  = $42       ; fire held, but you changed the item: release does noth
 ID_KEY      = 1
 ID_WHIP     = 2
 ID_TORCH    = 3
-ID_GEM      = 4
+ID_REVOLVER = 4
 ID_CHECK    = 5         ; the checkpoint: a fixed floor object, never in the inventory
 
 ; ---- sound effects

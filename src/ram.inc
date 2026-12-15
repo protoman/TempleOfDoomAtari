@@ -39,13 +39,13 @@ sel         ds 1        ; selected inventory slot
 nInv        ds 1
 inv         ds MAX_INV  ; carried items, 0 = empty. Bits 0-3 id, 4-6 uses left (7 = no limit)
 room        ds 1
-; floor objects of the room you are in, slots 1-4 (slot 0 is never used: it reads as "no item")
-fid         ds 5        ; as inv, bit 7: just dropped, not pickable until you step off it. 0 = free
-fx          ds 5        ; screen x minus BIAS, so that 0 can mean "no item"
-fr          ds 5        ; room row
+; floor objects of the room you are in, slots 1-5 (slot 0 is never used: it reads as "no item")
+fid         ds 6        ; as inv, bit 7: just dropped, not pickable until you step off it. 0 = free
+fx          ds 6        ; screen x minus BIAS, so that 0 can mean "no item"
+fr0         ds 5        ; room row, slots 1-5
+fr          = fr0-1     ; (slot 0 has none: it never draws)
 gate        ds 1
 torch       ds 1
-flash       ds 1
 won         ds 1
 shx         ds 1        ; the shot (missile 0): x of its left edge
 shy         ds 1        ; its top line (it is 2 lines tall), 0..159

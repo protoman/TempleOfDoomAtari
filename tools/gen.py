@@ -54,7 +54,7 @@ for line in (art / "sprites.txt").read_text().splitlines():
         groups[cur].append(line.replace(".", "0").replace("#", "1"))
 
 assert all(len(groups[k]) == 24 for k in ("player", "player2", "stand"))
-items = ["key", "whip", "torch", "gem", "checkpoint"]   # ids 1..5
+items = ["key", "whip", "torch", "revolver", "checkpoint"]   # ids 1..5
 blank = "0" * 8
 full = {}
 for n in items:

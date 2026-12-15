@@ -24,7 +24,7 @@ SK_BASE     = $7E00
 SK_HDR      = SK_BASE
 SK_INV      = SK_BASE+8
 SK_ITEMS    = SK_BASE+16
-SK_VER      = 1
+SK_VER      = 2        ; 2: the revolver replaced the gem (item 4): a save of version 1 is not read
 N_ITEMS     = 4
 ROOM_INV    = $FE
 ROOM_GONE   = $FF
@@ -134,7 +134,10 @@ SkOpenW subroutine
     lda #0
     sta SWCHA
     sta SWACNT
-    jsr SkStart
+    lda #SK_SDA             ; SkStart, inline: one level less on the deepest stack path
+    sta SWACNT
+    lda #SK_BOTH
+    sta SWACNT
     lda #SK_CTRL_W
     jsr SkSend
     bcc .acked
@@ -276,7 +279,7 @@ FlushOne subroutine         ; write back the world entry of item `iter`
     cmp #ROOM_INV
     bne .next
 .mine
-    ldx #4
+    ldx #5
 .floor
     lda fid,x
     and #$0F
@@ -464,13 +467,13 @@ LoadItems subroutine        ; the world items of the key whose entry says this r
     bcc .item
     rts
 
-SkFreeSlot subroutine         ; X = first free floor slot, 0 if all four are taken
+SkFreeSlot subroutine         ; X = first free floor slot, 0 if all five are taken
     ldx #1
 .look
     lda fid,x
     beq .rts
     inx
-    cpx #5
+    cpx #6
     bcc .look
     ldx #0
 .rts
