@@ -28,7 +28,7 @@ ColdStart subroutine
     lda #>MessageFrames
     sta farVec+1
     lda #MSG_NOKEY
-    sta tmp2
+    sta msg
     ldy #0                  ; until RESET
     ldx #1                  ; bank 1
     jsr FARCALL
@@ -39,6 +39,11 @@ ColdStart subroutine
     jsr NewGame             ; nothing valid in the key, or SELECT held
 .loaded
     jsr LoadRoom
+    lda px
+    sta opx
+    lda py
+    sta opy                 ; where he is now is the last free spot
+    sta CXCLR
 
 MainLoop subroutine
     lda #2
@@ -64,6 +69,10 @@ Overscan subroutine         ; entered on the first line below the picture, VBLAN
     lda INTIM
     bne .wait
     sta WSYNC               ; VSYNC starts on a line boundary: 3 + 37 + 192 + 30 = 262
+    lda saveStep
+    beq MainLoop
+    FAR 1, SaveGame         ; GAME SAVED screens, back to back with the frames around them
+    sta CXCLR               ; their text is not a wall hit
     jmp MainLoop
 
 ; ------------------------------------------------------------------ vertical blank
@@ -148,6 +157,7 @@ VBlankWork subroutine
 ; ------------------------------------------------------------------ logic
 Logic subroutine
     inc frame
+    jsr Collide             ; what the TIA saw of the frame just drawn (moving still holds what was tried)
     lda #0
     sta moving
     jsr ReadInput
@@ -428,11 +438,8 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
     lda fid,x
     ora #$80                ; disarmed until you walk away from it
     sta fid,x
-    txa
-    pha
-    FAR 1, SaveGame
-    pla
-    tax
+    lda #1
+    sta saveStep            ; saved at the next frame boundary (Overscan), not in the middle of this frame
 .next
     dex
     beq .done
@@ -504,124 +511,93 @@ UseItem subroutine
     jmp PlaySfx
 
 ; ---- movement
+; Walls are the TIA's job. He moves one pixel on ONE axis per frame; the frame is drawn there; the next Logic reads
+; CXP0FB (player 0 over playfield, pixel exact) and, if it hit, puts him back where the last free frame had him.
+; No wall tables, no probes: a few cycles instead of ~700. Costs: one frame of latency, and when pushing at a wall
+; he is drawn one pixel into it for that frame. A direction that hit stays off until released (so a wall does not
+; flicker) and is retried every 16th frame (so he walks into a gap that slid under him, or a gate that opened).
+Collide subroutine
+    bit CXP0FB
+    bpl .free
+    lda opx
+    sta px
+    lda opy
+    sta py                  ; back to the last free spot
+    lda blocked
+    ora moving              ; moving = the direction that was tried
+    sta blocked
+    jmp .clear
+.free
+    lda px
+    sta opx
+    lda py
+    sta opy
+.clear
+    sta CXCLR
+    rts
+
 MovePlayer subroutine
     lda buttons
+    and blocked
+    sta blocked             ; released: free again
+    lda frame
+    and #15
+    bne .try
+    sta blocked             ; every 16th frame everything gets another go
+.try
+    lda buttons
+    eor blocked             ; blocked is a subset of buttons: what is held and not blocked
+    and #$F0
+    beq .rts
+    sta tmp
+    lda frame
+    and #1                  ; one axis per frame, alternating; when only one axis is wanted it is that one
+    bne .vert
+    lda tmp
+    and #BTN_LEFT|BTN_RIGHT
+    bne .pick
+    lda tmp
+    and #BTN_UP|BTN_DOWN
+    jmp .pick
+.vert
+    lda tmp
+    and #BTN_UP|BTN_DOWN
+    bne .pick
+    lda tmp
+    and #BTN_LEFT|BTN_RIGHT
+.pick
+    sta moving
     and #BTN_RIGHT
     beq .noRight
     lda #0
     sta face
-    lda px
-    clc
-    adc #1
-    ldy py
-    jsr CanStand
-    bne .noRight
     inc px
-    inc anim
-    inc moving
+    jmp .step
 .noRight
-    lda buttons
+    lda moving
     and #BTN_LEFT
     beq .noLeft
     lda #8
     sta face
-    lda px
-    sec
-    sbc #1
-    ldy py
-    jsr CanStand
-    bne .noLeft
     dec px
-    inc anim
-    inc moving
+    jmp .step
 .noLeft
-    lda buttons
+    lda moving
     and #BTN_UP
-    beq .noUp
+    beq .down
     lda py
-    beq .noUp
-    tay
-    dey
-    lda px
-    jsr CanStand
-    bne .noUp
+    beq .stay               ; top of the screen
     dec py
-    inc anim
-    inc moving
-.noUp
-    lda buttons
-    and #BTN_DOWN
-    beq .noDown
-    ldy py
-    iny
-    lda px
-    jsr CanStand
-    bne .noDown
+    jmp .step
+.down
     inc py
+.step
     inc anim
-    inc moving
-.noDown
     rts
-
-CanStand subroutine         ; A = x, Y = y: Z set if the 8 x PH sprite fits there
-    sta cx                  ; probes on both sides at four heights (ProbeDY)
-    sty cy
-    lda #3
-    sta tmp2
-.next
-    ldx tmp2
-    lda cy
-    clc
-    adc ProbeDY,x
-    tay
-    lda cx
-    jsr Solid
-    bne .rts
-    ldx tmp2
-    lda cy
-    clc
-    adc ProbeDY,x
-    tay
-    lda cx
-    clc
-    adc #PW-1
-    jsr Solid
-    bne .rts
-    dec tmp2
-    bpl .next
+.stay
     lda #0
+    sta moving
 .rts
-    rts
-
-Solid subroutine            ; A = x, Y = y pixel: Z clear if that is wall
-    lsr
-    lsr                     ; column 0..39
-    cmp #20
-    bcc .left
-    sta tmp
-    lda #39
-    sec
-    sbc tmp                 ; the right half is the mirror of the left
-.left
-    sta tmp
-    tya
-    lsr
-    lsr
-    lsr
-    tax                     ; row
-    ldy tmp
-    lda ColMask,y
-    cpy #4
-    bcc .pf0
-    cpy #12
-    bcc .pf1
-    and rowPF2,x
-    rts
-.pf0
-    and RoomPF0,x
-    rts
-.pf1
-    and RoomPF1,x
     rts
 
 ; ---- tables the kernel reads

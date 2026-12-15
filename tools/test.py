@@ -335,6 +335,89 @@ g.go(x=130, y=128)
 e.run(100)
 check("walking away and back saves again", g.var("py") == 128 and g.mem(4)[0] == g.var("px"))
 
+# ---- scanline budget (S.A.V.I.O.R. lesson: a line that overruns 76 cycles doubles and the picture flickers).
+# Every WSYNC must be struck with cycles to spare, with the player level with the floor items, walking,
+# facing both ways, and with a full inventory (the HUD loop is the tightest code).
+MIN_SLACK = 4
+g = Game()
+e = g.e
+e.run(70)
+for i, b in enumerate((0x11, 0x72, 0x33, 0x74)):
+    g.poke("inv", b, i)
+g.poke("nInv", 4)
+worst = (99, None)
+for y in (24, 36, 60, 78, 96, 104, 112):
+    for x in (40, 100):
+        for moving, anim, face in ((0, 0, 0), (1, 0, 0), (1, 8, 8)):
+            for held in ((), ("fire",)):
+                g.poke("px", x); g.poke("py", y); g.poke("moving", moving); g.poke("anim", anim); g.poke("face", face)
+                e.frame(*held)
+                g.poke("px", x); g.poke("py", y); g.poke("moving", moving); g.poke("anim", anim); g.poke("face", face)
+                e.wsync_log = []
+                f = e.frame(*held)
+                ws, e.wsync_log = e.wsync_log, None
+                slack = min(75 - c for _, c in ws)
+                if f[0] != 262 or slack < worst[0]:
+                    worst = (slack if f[0] == 262 else -1, (x, y, moving, face, held, f[0]))
+check(f"every scanline keeps at least {MIN_SLACK} spare cycles (worst: {worst[0]})", worst[0] >= MIN_SLACK, worst[1])
+
+# ---- touching the checkpoint must not roll the picture: every frame around the save is 262 lines
+g = Game()
+e = g.e
+e.run(70)
+for i, b in enumerate((0x11, 0x72, 0x33)):
+    g.poke("inv", b, i)
+g.poke("nInv", 3)
+for sl in (2, 3, 4):
+    g.poke("fid", 0, sl)
+g.poke("px", 100)
+g.poke("py", 128)
+e.run(3)
+lens = []
+saw_message = False
+for i in range(140):
+    f = e.frame("right")
+    lens.append(f[0])
+    saw_message |= sum(r.count(0x2A) + r.count(0x04) for r in f[1]) == 0
+odd = sorted({n for n in lens if n != 262})
+check("walking into the checkpoint: the save runs and every frame is 262 lines", saw_message and not odd and g.mem(0, 2) == [ord("T"), ord("D")], f"odd lengths {odd}")
+check("... and the save is complete (inventory and items in the key)", g.mem(8, 3) == [0x11, 0x72, 0x33] and g.entry(1)[1] == 0xFE, (g.mem(8, 3), g.entry(1)))
+
+# ---- diagonal movement used to overrun the overscan (two axes x 8 wall probes): frames of 263-287 lines, the
+# whole screen flickered. Walk diagonally from the middle of the floor up to the wall: 262 lines every frame and
+# the overscan work well inside its budget (T_OVER ticks of 64 cycles).
+OVERSCAN_BUDGET = 36 * 64
+for keys in (("up", "left"), ("up", "right"), ("down", "left"), ("down", "right")):
+    g = Game()
+    e = g.e
+    e.run(70)
+    g.poke("px", 90)
+    g.poke("py", 60 if "down" in keys else 128)
+    e.run(2)
+    lens, heavy = set(), 0
+    for i in range(110):
+        e.work.clear()
+        f = e.frame(*keys)
+        heavy = max(heavy, e.work.get(36, 0))
+        if g.var("won") == 0 and not (g.var("px") >= 124 and g.var("py") >= 110):
+            lens.add(f[0])
+    check(f"walking {'+'.join(keys)}: every frame 262 lines, overscan work {heavy} of {OVERSCAN_BUDGET}", lens <= {262} and heavy < OVERSCAN_BUDGET * 3 // 4, f"lengths {sorted(lens)}")
+
+# ---- the HUD icons never mirror with the player's facing
+huds = []
+for face in (0, 8):
+    g = Game()
+    e = g.e
+    e.run(70)
+    for i, b in enumerate((0x11, 0x72, 0x33)):
+        g.poke("inv", b, i)
+    g.poke("nInv", 3)
+    g.poke("sel", 1)
+    e.run(2)
+    g.poke("face", face)
+    huds.append([bytes(r) for r in e.frame()[1][-31:]])
+check("HUD icons look the same facing left or right", huds[0] == huds[1])
+
 e.image(str(ROOT / "shots/test_end.png"))
 print("\n%d failed" % len(failed) if failed else "\nall passed")
 sys.exit(1 if failed else 0)

@@ -140,6 +140,8 @@ class Emu:
         self.visible = []
         self.vsync = False
         self.log = None
+        self.wsync_log = None
+        self.cx_p0pf = False        # CXP0FB bit 7: player 0 over playfield, latched until CXCLR      # [(line, cycle in line)] of every WSYNC strobe when a list
         self.mpu = MPU(memory=Bus(self))
         self.mpu.pc = self.read(0xFFFC) | self.read(0xFFFD) << 8
 
@@ -208,6 +210,9 @@ class Emu:
         return 0
 
     def tia_read(self, r):
+        if r == 0x02:       # CXP0FB
+            self.render((self.mpu.processorCycles + 1) * 3)
+            return 0x80 if self.cx_p0pf else 0
         if r == 0x09:       # INPT1: Genesis C, floating (low) without that pad
             return 0x80 if self.genesis and "c" not in self.held else 0
         if r == 0x0C:       # INPT4
@@ -267,6 +272,8 @@ class Emu:
                             d = (x - self.pos[p] - o) % 160
                             if d < 8 * size and gfx >> (7 - d // size) & 1:
                                 spr = True
+                    if p == 0 and spr and pf[x // 4]:
+                        self.cx_p0pf = True
                     if mis or spr:
                         c = t[0x06 + p]
                 row[x] = c
@@ -313,6 +320,8 @@ class Emu:
         elif r == 0x1C:
             self.grp_new[1] = v
             self.grp_old[0] = self.grp_new[0]
+        if r == 0x2C:       # CXCLR
+            self.cx_p0pf = False
         self.tia[r] = v
 
     # ------------------------------------------------------------- run
@@ -323,6 +332,8 @@ class Emu:
             cycle = m.processorCycles - 1
             for r, v in self.pending:
                 if r == 0x02:       # WSYNC
+                    if self.wsync_log is not None:
+                        self.wsync_log.append((cycle // LINE, cycle % LINE))   # line, cycle of the strobe
                     m.processorCycles += -m.processorCycles % LINE
                 else:
                     self.tia_write(r, v, cycle)

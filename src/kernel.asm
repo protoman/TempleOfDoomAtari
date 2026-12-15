@@ -84,6 +84,7 @@ Line3
     sta GRP0
     sta GRP1
     sta CTRLPF
+    sta REFP0               ; the player's facing is not the icons': they never mirror
     sta COLUBK
     lda #COL_SEP
     sta COLUPF

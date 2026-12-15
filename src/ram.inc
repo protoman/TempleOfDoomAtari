@@ -27,6 +27,9 @@ px          ds 1        ; left edge of the player in pixels
 py          ds 1        ; top line, 0..152-PH
 anim        ds 1        ; counts steps, picks the walking frame
 moving      ds 1        ; non-zero: the player stepped this frame (else the stand frame)
+opx         ds 1        ; the last position the TIA found free (CXP0FB), where a wall hit puts him back
+opy         ds 1
+blocked     ds 1        ; directions that hit a wall, not tried again until released (or every 16th frame)
 face        ds 1        ; REFP0 value: 0 right, 8 left
 buttons     ds 1        ; held, see BTN_*
 prev        ds 1        ; held last frame
@@ -47,8 +50,10 @@ won         ds 1
 sfxT        ds 1
 cx          ds 1        ; collision probe
 cy          ds 1
+msg         = cy        ; the message on screen while a message is up (the I2C code uses tmp/tmp2 meanwhile)
 iter        ds 1
 dropR       ds 1
+saveStep    ds 1        ; 0 = nothing to save, else the next step of a checkpoint save (1-4 items, 5 inventory, 6 header)
 grace       ds 1        ; frames after boot during which RESET is ignored (Stella presses it at launch)
 
     echo "RAM used:", (. - $80)d, "bytes, stack room:", ($100 - .)d

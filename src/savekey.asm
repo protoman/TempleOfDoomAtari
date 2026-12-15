@@ -265,10 +265,7 @@ SaveInv subroutine
 ; Write what the floor slots and the inventory say back to the world entries. An entry is only
 ; touched if it said "this room" or "carried" (the RAM knew about it); if such an item is in
 ; neither place any more it was used up.
-FlushItems subroutine
-    lda #1
-    sta iter
-.item
+FlushOne subroutine         ; write back the world entry of item `iter`
     jsr EntryAddr
     ldy #4
     jsr SkGet
@@ -322,18 +319,36 @@ FlushItems subroutine
     ldy #4
     jsr SkPut
 .next
-    inc iter
-    lda iter
-    cmp #N_ITEMS+1
-    bcc .item
     rts
 
-SaveGame subroutine         ; the checkpoint: items, inventory, then the header that makes it valid
-    jsr FlushItems
+; The checkpoint saves one step per message frame (the I2C work of all of it at once is ~570 lines and
+; would roll the picture): steps 1-4 the world items, 5 the inventory, 6 the header that makes it valid.
+SaveStepRun subroutine
+    lda saveStep
+    beq .none
+    cmp #N_ITEMS+1
+    bcs .rest
+    sta iter
+    jsr FlushOne
+    jmp .adv
+.rest
+    cmp #N_ITEMS+1
+    bne .hdr
     jsr SaveInv
+    jmp .adv
+.hdr
     jsr SaveHeader
-    lda #MSG_SAVED          ; GAME SAVED for a second and a half
-    sta tmp2
+    lda #0
+    sta saveStep
+    rts
+.adv
+    inc saveStep
+.none
+    rts
+
+SaveGame subroutine         ; the checkpoint: GAME SAVED for a second and a half, the saving happens in its frames
+    lda #MSG_SAVED
+    sta msg
     ldy #90
     jmp MessageFrames
 

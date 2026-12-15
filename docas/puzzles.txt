@@ -1,0 +1,50 @@
+• The Bug Tunnel & Spike Chamber:
+    Trapped in a secret passage beneath Pankot Palace, Indy, Willie, and Short Round have to figure out how to escape while bugs cover the walls and the ceiling lowers with spikes.
+    Willie has to reach into a hole filled with creepy-crawlies to pull a lever/release mechanism while Indy guides her ("your other right").
+
+• Secret Passages & Underground Temple Access:
+    Rather than multi-step riddles, the movie relies on hidden doors, secret stairways,
+    and levers inside Pankot Palace to move the group from the dining hall and bedrooms down into the Thuggee catacombs and underground temple.
+
+• Mine Carts & Rope Bridge:
+    Once inside the mines and the gorge,
+    the challenge shifts from logic to timing and survival—switching tracks at high speed and cutting the rope bridge to stop Mola Ram's forces.
+
+##############################################################################################################################################################################################
+
+- Nightclub
+    # talk bartender, will point seller
+    # talk seller
+    # find exit
+
+- Airplane
+    # just relax
+
+- Himalayan Rafting
+    # like ski
+
+- Landing (arrival) site
+    # maze (sequence of exists to leave, like top, left, top, bottom)
+    # correct route plays beep, incorrect plays bump
+
+- Mayapore village
+    # talk?
+
+- Market
+    # buy items, similar to Raiders
+
+- Jungle (8 rooms)
+    # find the 5 hidden stones
+    # hidden behind bushes and trees
+
+- Insect puzzle
+    # roof goes down, giving you limited time
+    # have to find the correct switch
+        # how can we add a clue to that?
+        # a green beetle you can use can make the correct blink
+
+- Mine cart escape:
+    # like river raid, can't collide against walls
+
+- Crossing:
+    # cut the rope in time

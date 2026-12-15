@@ -52,7 +52,7 @@ tPtr    = pptr          ; six pointers, 12 bytes: pptr, iptr, nIptr, icon 0-5
 MSG_NOKEY   = 1
 MSG_SAVED   = 2
 
-; Show message tmp2 for Y frames (0 = until RESET is pressed). The loop is here so that the
+; Show message `msg` for Y frames (0 = until RESET is pressed). The loop is here so that the
 ; gap between frames is a few cycles: a frame must start early in a line to be 262 lines.
 MessageFrames subroutine
     tya
@@ -73,7 +73,7 @@ MessageFrames subroutine
 .done
     rts
 
-MessageFrame subroutine     ; one whole 262 line frame of message tmp2
+MessageFrame subroutine     ; one whole 262 line frame of message `msg`
     lda #2
     sta VBLANK
     sta VSYNC
@@ -106,25 +106,28 @@ MessageFrame subroutine     ; one whole 262 line frame of message tmp2
     sta VBLANK              ; picture on
     lda #227                ; expires mid-line, around line 190
     sta TIM64T
-    ldx tmp2
+    ldx msg
     lda MsgCol,x
     jsr TextColor
-    ldx tmp2
-    lda MsgTop,x
-    tax
-    jsr Blank
+    jsr SaveStepRun         ; a pending checkpoint save does one step here, in the blank top of the screen
+    ldx msg
+    lda MsgWait,x           ; ... and then the timer says when the text starts (never later than the step ends)
+.top
+    cmp INTIM
+    bcc .top
+    sta WSYNC
     jsr SetupText
-    ldx tmp2
+    ldx msg
     lda MsgL1,x
     jsr DrawLine
     ldx #7
     jsr Blank
-    ldx tmp2
+    ldx msg
     lda MsgL2,x
     jsr DrawLine
     ldx #7
     jsr Blank
-    ldx tmp2
+    ldx msg
     lda MsgL3,x
     jsr DrawLine
 .wait
@@ -227,6 +230,8 @@ TxLo:   .byte 0, <TxSaveKey, <TxRequired, <TxThisGame, <TxSaved
 TxHi:   .byte 0, >TxSaveKey, >TxRequired, >TxThisGame, >TxSaved
 
 ;              (none) NOKEY SAVED
+; INTIM value at which the text starts: 227 - lines*76/64, so the text sits where Blank put it
+MsgWait: .byte 0,     179,   143
 MsgTop: .byte 0,      40,    70
 MsgCol: .byte 0,      $0E,   $C8
 MsgL1:  .byte 0,      1,     4

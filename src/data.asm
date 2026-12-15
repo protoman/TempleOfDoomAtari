@@ -1,19 +1,10 @@
 ; ---- room and sprites (generated from art/)
     include "../gen/room.inc"
 
-; column -> bit, in PF0 (cols 0-3), PF1 (4-11), PF2 (12-19)
-ColMask:
-    .byte $10,$20,$40,$80
-    .byte $80,$40,$20,$10,$08,$04,$02,$01
-    .byte $01,$02,$04,$08,$10,$20,$40,$80
-
 PlayerLo:                   ; walk A, walk B, stand
     .byte <PlayerGfx, <PlayerGfx2, <PlayerGfx3
 PlayerHi:
     .byte >PlayerGfx, >PlayerGfx2, >PlayerGfx3
-
-ProbeDY:
-    .byte 0, 7, 15, 23      ; at most 8 lines apart, so a one row wall can not slip between
 
 ; HUD underline of inventory slot 0-3. They are the middle four of the six HUD glyph
 ; positions (x 64-95), so PF2 holds the first two, PF0 (right half) the other two.

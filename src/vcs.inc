@@ -40,6 +40,15 @@ VDELP1  = $26
 HMOVE   = $2A
 HMCLR   = $2B
 CXCLR   = $2C
+; collision latches (read addresses): bit 7 = first object, bit 6 = second
+CXM0P   = $00
+CXM1P   = $01
+CXP0FB  = $02   ; P0-PF (7), P0-BL (6)
+CXP1FB  = $03   ; P1-PF (7), P1-BL (6)
+CXM0FB  = $04
+CXM1FB  = $05
+CXBLPF  = $06
+CXPPMM  = $07   ; P0-P1 (7), M0-M1 (6)
 
 INPT1   = $39           ; paddle line: Genesis pad C button (port 1)
 INPT4   = $3C           ; fire, player 1
