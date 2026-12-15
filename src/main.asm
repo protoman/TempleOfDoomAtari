@@ -35,6 +35,13 @@ REARM_X     = 24        ; a checkpoint or dropped item is live again this far (p
 REARM_Y     = 16        ; left/right and up/down
 GRACE_FRAMES = 60      ; RESET is ignored this long after boot
 CURADJ      = 1         ; the ball strobe lands a pixel left of a player's: the cursor x is adjusted
+TX_TITLE1   = 5         ; string ids of the title screen (text.asm TxLo)
+TX_TITLE2   = 6
+TX_COPY1    = 7
+TX_COPY2    = 8
+COL_TITLE   = $1E
+COL_COPY    = $0A
+COL_RING    = $2C       ; the player and the items around him
 SHOT_W      = $10       ; NUSIZ0 bits 4-5: the missile is 2 pixels wide
 SH_BOOM     = 1         ; shd: a boomerang (the whip's), comes back
 SH_BACK     = 2         ; shd: on its way back
@@ -108,6 +115,7 @@ farVec      = nIptr     ; dead outside the picture and the vblank
     BANK 1                  ; SaveKey, text screens and what they read. Called with FAR.
     include "savekey.asm"
     include "text.asm"
+    include "intro.asm"
     echo "bank 1 ends at", .
     IF . > $FFE0
         ERR "bank 1 is full"

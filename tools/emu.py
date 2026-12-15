@@ -141,6 +141,7 @@ class Emu:
         self.vsync = False
         self.log = None
         self.wsync_log = None
+        self.audio = {}
         self.cx_p0p1 = False        # CXPPMM bit 7: player 0 over player 1
         self.cx_p0pf = False        # CXP0FB bit 7: player 0 over playfield, latched until CXCLR      # [(line, cycle in line)] of every WSYNC strobe when a list
         self.mpu = MPU(memory=Bus(self))
@@ -288,6 +289,8 @@ class Emu:
                 row[x] = c
 
     def tia_write(self, r, v, cycle):
+        if 0x15 <= r <= 0x1A:
+            self.audio[r] = v               # AUDC0/1, AUDF0/1, AUDV0/1: the last value written
         at = (cycle + 1) * 3
         self.render(at)
         if self.log is not None:

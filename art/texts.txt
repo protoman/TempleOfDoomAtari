@@ -3,3 +3,7 @@ TxSaveKey = SAVEKEY
 TxRequired = REQUIRED FOR
 TxThisGame = THIS GAME
 TxSaved = GAME SAVED
+TxTitle1 = TEMPLE OF
+TxTitle2 = DOOM
+TxCopy1 = (C) IURI
+TxCopy2 = FIEDORUK

@@ -21,6 +21,15 @@ class Game:
         if keymem is not None:
             self.e.key.mem = keymem      # a console that was switched off and on: the key keeps its data
         self.e.run(8)
+        if kw.get("savekey", True):
+            self.leave_intro()
+
+    def leave_intro(self, *held):
+        """The title screen waits for fire (after 30 frames) and for it to be let go; `held` stays down (SELECT = new game)."""
+        self.e.run(35, *held)
+        self.e.run(2, "fire", *held)
+        self.e.run(8, *held)
+        self.e.run(1)
 
     def var(self, name, i=0):
         return self.e.ram[self.e.sym[name] - 0x80 + i]
@@ -66,7 +75,7 @@ class Game:
     def reset(self, *held):
         self.e.run(70)                   # RESET is ignored for the first second after a boot (GRACE_FRAMES)
         self.e.run(3, "reset", *held)
-        self.e.run(8)
+        self.leave_intro(*held)
 
     def frame_is(self, label):
         return self.var("pptr") | self.var("pptr", 1) << 8 == (self.e.sym[label] - self.var("py")) & 0xFFFF
@@ -578,6 +587,62 @@ g = Game()
 g.e.key.mem[SK + 2] = 1
 g2 = Game(keymem=g.e.key.mem)
 check("an old save is replaced by a new game with the revolver", 4 in g2.floor() and g2.mem(2) == [2], (g2.floor(), g2.mem(0, 4)))
+
+# ---- the title screen
+e = Emu()
+e.run(8)
+lens, slack = [], 99
+pics = []
+auds = set()
+for i in range(460):
+    e.wsync_log = []
+    f = e.frame()
+    ws, e.wsync_log = e.wsync_log, None
+    lens.append(f[0])
+    slack = min(slack, min(75 - c for l, c in ws if l >= ws[0][0] + 40))
+    auds.add((e.audio.get(0x17), e.audio.get(0x18)))
+    if i == 40:
+        pics.append(f[1])
+check("title: every frame is 262 lines", set(lens) == {262}, set(lens))
+check(f"title: every picture line keeps at least 4 spare cycles (worst: {slack})", slack >= 4, slack)
+pic = pics[0]
+def lit(y0, y1, x0=0, x1=160):
+    return sum(1 for y in range(y0, y1) for x in range(x0, x1) if pic[y][x] not in (0x00,))
+check("title: the game has not started (no room yet)", e.ram[e.sym["px"] - 0x80] == 0 and e.ram[e.sym["room"] - 0x80] == 0)
+check("title: the name at the top and the (c) line at the bottom",
+      lit(20, 52, 40, 120) > 40 and lit(152, 186, 40, 120) > 40, (lit(20, 52, 40, 120), lit(152, 186, 40, 120)))
+check("title: the player stands in the middle", 0 < lit(86, 118, 70, 90) < 140, lit(86, 118, 70, 90))
+ringband = lambda y0, y1, x0, x1: sum(1 for y in range(y0, y1) for x in range(x0, x1) if pic[y][x] != 0)
+cardinal = {"N": (58, 70, 72, 88), "E": (103, 112, 96, 112), "S": (137, 147, 72, 88), "W": (93, 102, 50, 64)}
+diagonal = {"NE": (70, 80, 88, 106), "NW": (70, 80, 56, 72), "SE": (125, 135, 88, 106), "SW": (125, 135, 56, 72)}
+check("title: the save point, key, revolver and whip are on the ring (N, E, S, W)", all(ringband(*r) > 0 for r in cardinal.values()),
+      {k: ringband(*r) for k, r in cardinal.items()})
+check("title: the diagonal slots are still empty", all(ringband(*r) == 0 for r in diagonal.values()), {k: ringband(*r) for k, r in diagonal.items()})
+afs = {a for a, b in auds if a is not None}
+check("tune: the melody plays notes, and silence between them", {19, 17, 15, 14, 11, 9} <= afs, sorted(afs))
+check("tune: a bass voice plays too", {19, 26, 29} <= {b for a, b in auds if b is not None}, sorted(b for a, b in auds if b is not None))
+check("tune: loops (the position in the tune stays inside it)", 0 <= e.ram[e.sym["iter"] - 0x80] < 64)
+# fire: held on the title it does nothing until let go (a held button in the game would use an item)
+for _ in range(40):
+    e.frame("fire")
+check("title: holding fire does not leave it", e.ram[e.sym["room"] - 0x80] == 0 and e.ram[e.sym["px"] - 0x80] == 0)
+e.run(3)
+e.run(6)
+check("title: letting go starts the game", e.ram[e.sym["px"] - 0x80] == 76, e.ram[e.sym["px"] - 0x80])
+check("... with the sound off", e.audio.get(0x19) == 0 and e.audio.get(0x1A) == 0, (e.audio.get(0x19), e.audio.get(0x1A)))
+# the ring draws what is in it: eight items (patched into the ROM image)
+e2 = Emu()
+off = 0x1000 + (e2.sym["RingItems"] - 0xF000)
+rom = bytearray(e2.rom)
+for i, v in enumerate((1, 2, 3, 4, 5, 1, 2, 3)):
+    rom[off + i] = v
+e2.rom = bytes(rom)
+e2.run(40)
+pic = e2.frame()[1]
+band = lambda y0, y1, x0, x1: sum(1 for y in range(y0, y1) for x in range(x0, x1) if pic[y][x] != 0)
+slots = {"N": (58, 70, 72, 88), "NE": (70, 80, 88, 106), "NW": (70, 80, 56, 72), "E": (103, 112, 96, 112),
+         "W": (93, 102, 50, 64), "SE": (125, 135, 88, 106), "SW": (125, 135, 56, 72), "S": (137, 147, 72, 88)}
+check("ring: all eight slots draw their item", all(band(*r) > 0 for r in slots.values()), {k: band(*r) for k, r in slots.items()})
 
 e.image(str(ROOT / "shots/test_end.png"))
 print("\n%d failed" % len(failed) if failed else "\nall passed")

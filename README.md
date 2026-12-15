@@ -50,5 +50,5 @@ between projects are in `../2600_NOTES.md`.
 
 The game needs a SaveKey (or AtariVox) in the right port. Without one it shows "SAVEKEY REQUIRED FOR THIS GAME".
 Walk onto the checkpoint (the small pillar on the right of the room) to save the room, position, inventory, item
-uses and the state of the world. RESET continues from the save; hold SELECT while pressing RESET to start over.
+uses and the state of the world. RESET shows the title screen (name, the player with a ring of eight empty item slots, a tune); press fire to go on and continue from the save. Hold SELECT while pressing fire on the title to start over.
 Layout and rules: see `src/savekey.asm` and `../2600_NOTES.md`.

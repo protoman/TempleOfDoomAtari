@@ -34,6 +34,7 @@ ColdStart subroutine
     jsr FARCALL
     jmp ColdStart
 .haveKey
+    FAR 1, IntroScreen      ; the title, until fire. SELECT held when leaving it starts a new game (LoadGame reads it)
     FAR 1, LoadGame
     bcc .loaded
     jsr NewGame             ; nothing valid in the key, or SELECT held

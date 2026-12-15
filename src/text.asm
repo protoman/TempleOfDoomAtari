@@ -226,8 +226,8 @@ Blank subroutine            ; X lines of nothing
 
     include "../gen/text.inc"
 
-TxLo:   .byte 0, <TxSaveKey, <TxRequired, <TxThisGame, <TxSaved
-TxHi:   .byte 0, >TxSaveKey, >TxRequired, >TxThisGame, >TxSaved
+TxLo:   .byte 0, <TxSaveKey, <TxRequired, <TxThisGame, <TxSaved, <TxTitle1, <TxTitle2, <TxCopy1, <TxCopy2
+TxHi:   .byte 0, >TxSaveKey, >TxRequired, >TxThisGame, >TxSaved, >TxTitle1, >TxTitle2, >TxCopy1, >TxCopy2
 
 ;              (none) NOKEY SAVED
 ; INTIM value at which the text starts: 227 - lines*76/64, so the text sits where Blank put it
