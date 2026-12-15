@@ -37,6 +37,10 @@
     # find the 5 hidden stones
     # hidden behind bushes and trees
 
+- dinner (?)
+
+- ritual (?)
+
 - Insect puzzle
     # roof goes down, giving you limited time
     # have to find the correct switch

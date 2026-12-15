@@ -141,6 +141,7 @@ class Emu:
         self.vsync = False
         self.log = None
         self.wsync_log = None
+        self.cx_p0p1 = False        # CXPPMM bit 7: player 0 over player 1
         self.cx_p0pf = False        # CXP0FB bit 7: player 0 over playfield, latched until CXCLR      # [(line, cycle in line)] of every WSYNC strobe when a list
         self.mpu = MPU(memory=Bus(self))
         self.mpu.pc = self.read(0xFFFC) | self.read(0xFFFD) << 8
@@ -213,6 +214,9 @@ class Emu:
         if r == 0x02:       # CXP0FB
             self.render((self.mpu.processorCycles + 1) * 3)
             return 0x80 if self.cx_p0pf else 0
+        if r == 0x07:       # CXPPMM
+            self.render((self.mpu.processorCycles + 1) * 3)
+            return 0x80 if self.cx_p0p1 else 0
         if r == 0x09:       # INPT1: Genesis C, floating (low) without that pad
             return 0x80 if self.genesis and "c" not in self.held else 0
         if r == 0x0C:       # INPT4
@@ -258,6 +262,7 @@ class Emu:
                 if line == self.comb_line and x < 8:
                     continue
                 c = t[0x09]
+                seen = [False, False]
                 bl = t[0x1F] & 2 and 0 <= (x - self.pos[4]) % 160 < 1 << (ctrl >> 4 & 3)
                 if pf[x // 4]:
                     c = t[0x06 + x // 80] if ctrl & 2 else t[0x08]
@@ -274,8 +279,12 @@ class Emu:
                                 spr = True
                     if p == 0 and spr and pf[x // 4]:
                         self.cx_p0pf = True
+                    if spr:
+                        seen[p] = True
                     if mis or spr:
                         c = t[0x06 + p]
+                if seen[0] and seen[1]:
+                    self.cx_p0p1 = True
                 row[x] = c
 
     def tia_write(self, r, v, cycle):
@@ -322,6 +331,7 @@ class Emu:
             self.grp_old[0] = self.grp_new[0]
         if r == 0x2C:       # CXCLR
             self.cx_p0pf = False
+            self.cx_p0p1 = False
         self.tia[r] = v
 
     # ------------------------------------------------------------- run

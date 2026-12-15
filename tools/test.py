@@ -418,6 +418,18 @@ for face in (0, 8):
     huds.append([bytes(r) for r in e.frame()[1][-31:]])
 check("HUD icons look the same facing left or right", huds[0] == huds[1])
 
+# ---- pickup is the TIA's call (CXPPMM): pixels must overlap, not just a box
+for dx, expect in ((-5, 0), (0, 1)):          # the key's glyph is at x=100, its row top at 112
+    g = Game()
+    e = g.e
+    e.run(70)
+    g.poke("px", 100 + dx)
+    g.poke("py", 112)
+    g.poke("opx", 100 + dx)
+    g.poke("opy", 112)
+    e.run(3)
+    check(f"key pickup with the player {dx:+d} px off: {'taken' if expect else 'left alone'}", g.var("nInv") == expect, g.inv())
+
 e.image(str(ROOT / "shots/test_end.png"))
 print("\n%d failed" % len(failed) if failed else "\nall passed")
 sys.exit(1 if failed else 0)

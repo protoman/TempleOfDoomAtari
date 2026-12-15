@@ -220,6 +220,7 @@ Logic subroutine
 .done
     jsr BuildRows
     jsr HudPrep
+    sta CXCLR               ; both latches (CXP0FB, CXPPMM) were read above; they now collect the next frame
     jmp SfxTick
 
 ReadInput subroutine
@@ -405,19 +406,21 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
     sta fid,x
     jmp .next
 .touch
-    lda px
-    sec
+    bit CXPPMM              ; the TIA: did player 0 and player 1 overlap a pixel in this frame?
+    bpl .next
+    lda px                  ; which object: the one in reach of the player's box (the hardware said it is
+    sec                     ; touching one; this only tells which, so the box may be loose)
     sbc tmp
     clc
-    adc #PW-1               ; the player's PW pixels against the glyph's 8
+    adc #PW-1
     cmp #PW+7
     bcs .next
-    lda py
+    lda tmp2
     sec
-    sbc tmp2
+    sbc py
     clc
-    adc #PH-3               ; feet only: the lower half of the player against the glyph's
-    cmp #PH/2+5             ; lines 2-7
+    adc #7                  ; the glyph's row of 8 against any of the player's PH lines
+    cmp #PH+7
     bcs .next
     lda fid,x               ; touching it
     and #$0F
@@ -526,14 +529,12 @@ Collide subroutine
     lda blocked
     ora moving              ; moving = the direction that was tried
     sta blocked
-    jmp .clear
+    rts
 .free
     lda px
     sta opx
     lda py
     sta opy
-.clear
-    sta CXCLR
     rts
 
 MovePlayer subroutine
