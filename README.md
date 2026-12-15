@@ -16,7 +16,7 @@ This is the skeleton: one room, a player, four items to pick up and use.
 | Restart              | RESET                                                       |
 
 Changing or dropping an item cancels that hold: letting go afterwards does nothing. You do not
-walk while the button is held. The underline under the inventory is white when idle, gold while
+walk while the button is held. The cursor (a TIA ball) under the inventory is white when idle, gold while
 the button is held (it will use the item on release) and red once the hold was cancelled.
 
 ## The room

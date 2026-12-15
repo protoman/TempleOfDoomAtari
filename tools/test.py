@@ -430,6 +430,28 @@ for dx, expect in ((-5, 0), (0, 1)):          # the key's glyph is at x=100, its
     e.run(3)
     check(f"key pickup with the player {dx:+d} px off: {'taken' if expect else 'left alone'}", g.var("nInv") == expect, g.inv())
 
+# ---- the HUD cursor is the TIA ball: 8 wide, three lines, under the selected slot; none without items
+for sel in range(4):
+    g = Game()
+    e = g.e
+    e.run(70)
+    for i, b in enumerate((0x11, 0x72, 0x33, 0x14)):
+        g.poke("inv", b, i)
+    g.poke("nInv", 4)
+    g.poke("sel", sel)
+    e.run(2)
+    f = e.frame()
+    col = g.var("ulCol")
+    xs = sorted({x for y in range(160, len(f[1])) for x in range(160) if f[1][y][x] == col})
+    lines = [y for y in range(160, len(f[1])) if col in f[1][y]]
+    check(f"cursor under slot {sel}: x {xs[0]}-{xs[-1]}, {len(lines)} lines, frame {f[0]}", (xs[0], xs[-1], len(lines), f[0]) == (64 + 8 * sel, 71 + 8 * sel, 3, 262), (xs[:1], xs[-1:], lines))
+g = Game()
+e = g.e
+e.run(70)
+f = e.frame()
+col = g.var("ulCol")
+check("no cursor and a 262 line frame without items", f[0] == 262 and not any(col in r for r in f[1][160:]), f[0])
+
 e.image(str(ROOT / "shots/test_end.png"))
 print("\n%d failed" % len(failed) if failed else "\nall passed")
 sys.exit(1 if failed else 0)

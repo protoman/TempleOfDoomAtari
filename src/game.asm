@@ -640,16 +640,17 @@ HudPrep subroutine
     bcc .icon
     lda nInv
     beq .none
-    ldx sel
-    lda UlPF2,x
-    sta ulPF2
-    lda UlPF0,x
-    sta ulPF0
-    jmp .colour
+    lda sel                 ; the ball goes under the selected glyph (glyphs 2-5 of the six)
+    asl
+    asl
+    asl
+    clc
+    adc #HUD_X+16+CURADJ
+    bne .setX
 .none
     lda #0
-    sta ulPF2
-    sta ulPF0
+.setX
+    sta ulX
 .colour
     lda buttons
     and #BTN_FIRE

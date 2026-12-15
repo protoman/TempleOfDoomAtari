@@ -6,12 +6,6 @@ PlayerLo:                   ; walk A, walk B, stand
 PlayerHi:
     .byte >PlayerGfx, >PlayerGfx2, >PlayerGfx3
 
-; HUD underline of inventory slot 0-3. They are the middle four of the six HUD glyph
-; positions (x 64-95), so PF2 holds the first two, PF0 (right half) the other two.
-UlPF2:
-    .byte $30,$C0,$00,$00
-UlPF0:
-    .byte $00,$00,$30,$C0
 
 ; dark room, then lit by the torch
 ColPF:

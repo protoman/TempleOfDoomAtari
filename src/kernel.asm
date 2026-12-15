@@ -113,11 +113,16 @@ Line3
     lda #HUD_X+8
     ldx #1
     jsr PosObj              ; H4
-    sta WSYNC               ; H5
-    sta HMOVE
+    lda ulX                 ; the cursor is the ball: PosObj's X = 4 reaches RESBL / HMBL
+    bne .ballX
+    lda #HUD_X              ; (none: any x in range, PosObj's divide loop must not run away)
+.ballX
+    ldx #4
+    jsr PosObj              ; H5
     sta WSYNC               ; H6
-    sta HMCLR
+    sta HMOVE
     sta WSYNC               ; H7
+    sta HMCLR
     sta WSYNC               ; H8
     sta WSYNC               ; H9
     lda #7
@@ -153,29 +158,27 @@ Line3
     sta VDELP1
     sta NUSIZ0
     sta NUSIZ1
+    lda #$30
+    sta CTRLPF              ; the ball is 8 wide
     lda ulCol
     sta COLUPF
+    lda #2
+    ldy ulX
+    bne .cursor
+    lda #0                  ; no inventory, no cursor
+.cursor
     ldx #3
-.under                      ; H19-H21. Left half: PF2 bits are slots 0-3. Right half: PF0 is
-    sta WSYNC               ; slots 4-5. PF0 is written after its left copy was drawn and
-    lda ulPF2               ; cleared after its right one, PF2 after its left one.
-    sta PF2
-    lda ulPF0
-    REPEAT 13
-        nop
-    REPEND
-    sta PF0
-    lda #0
-    REPEAT 7
-        nop
-    REPEND
-    sta PF2
-    sta PF0
+.under                      ; H19-H21: the cursor, three lines under the selected glyph
+    sta WSYNC
+    sta ENABL
     dex
     bne .under
-    ldx #9
+    lda #0
+    sta WSYNC               ; H22
+    sta ENABL
+    ldx #8
 .blank
-    sta WSYNC               ; H22-H30
+    sta WSYNC               ; H23-H30
     dex
     bne .blank
     sta WSYNC               ; first line below the picture

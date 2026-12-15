@@ -34,6 +34,7 @@ MAX_INV     = 4
 REARM_X     = 24        ; a checkpoint or dropped item is live again this far (pixels) from it,
 REARM_Y     = 16        ; left/right and up/down
 GRACE_FRAMES = 60      ; RESET is ignored this long after boot
+CURADJ      = 1         ; the ball strobe lands a pixel left of a player's: the cursor x is adjusted
 HUD_X       = 48        ; left edge of the first of the six HUD glyphs
 
 ; ---- colours (NTSC)

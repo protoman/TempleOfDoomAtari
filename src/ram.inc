@@ -17,8 +17,7 @@ tmp         ds 1
 tmp2        ds 1
 rowItem     ds 21       ; per room row: floor slot drawn there, 0 = none (+1 spare)
 rowPF2      ds 20       ; per room row: PF2, in RAM because the gate opens
-ulPF2       ds 1        ; HUD underline of the selected slot
-ulPF0       ds 1
+ulX         ds 1        ; HUD cursor (the ball) x under the selected slot, 0 = none
 ulCol       ds 1
 
 ; ---- game
