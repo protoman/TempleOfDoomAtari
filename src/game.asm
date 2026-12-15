@@ -108,11 +108,17 @@ VBlankWork subroutine
     sta CTRLPF              ; reflected playfield
     lda face
     sta REFP0
-    lda #<PlayerGfx
+    ldx #0                  ; walking frame
+    lda anim
+    and #8
+    beq .frame
+    ldx #1
+.frame
+    lda PlayerLo,x
     sec
     sbc py
     sta pptr
-    lda #>PlayerGfx
+    lda PlayerHi,x
     sbc #0
     sta pptr+1
     lda px
@@ -280,7 +286,7 @@ DropItem subroutine         ; hold + down: put the selected item on the floor, w
     sta dropK
     lda py
     clc
-    adc #4
+    adc #PH-4
     lsr
     lsr
     lsr
@@ -358,8 +364,8 @@ Pickup subroutine
     sec
     sbc tmp
     clc
-    adc #6
-    cmp #13
+    adc #PH-3
+    cmp #PH+5
     bcs .away
     lda itemSt,x            ; touching it
     bne .next               ; one we dropped: not until we step away
@@ -452,6 +458,7 @@ MovePlayer subroutine
     jsr CanStand
     bne .noRight
     inc px
+    inc anim
 .noRight
     lda buttons
     and #BTN_LEFT
@@ -465,6 +472,7 @@ MovePlayer subroutine
     jsr CanStand
     bne .noLeft
     dec px
+    inc anim
 .noLeft
     lda buttons
     and #BTN_UP
@@ -477,6 +485,7 @@ MovePlayer subroutine
     jsr CanStand
     bne .noUp
     dec py
+    inc anim
 .noUp
     lda buttons
     and #BTN_DOWN
@@ -487,35 +496,37 @@ MovePlayer subroutine
     jsr CanStand
     bne .noDown
     inc py
+    inc anim
 .noDown
     rts
 
-CanStand subroutine         ; A = x, Y = y: Z set if the 8x8 sprite fits there
-    sta cx
-    sty cy
-    jsr Solid
-    bne .rts
-    ldy cy
-    lda cx
-    clc
-    adc #7
-    jsr Solid
-    bne .rts
+CanStand subroutine         ; A = x, Y = y: Z set if the 8 x PH sprite fits there
+    sta cx                  ; probes on both sides at the top, middle and bottom: a one row
+    sty cy                  ; wall can not slip between them
+    lda #2
+    sta tmp2
+.next
+    ldx tmp2
     lda cy
     clc
-    adc #7
+    adc ProbeDY,x
     tay
     lda cx
     jsr Solid
     bne .rts
+    ldx tmp2
     lda cy
     clc
-    adc #7
+    adc ProbeDY,x
     tay
     lda cx
     clc
     adc #7
-    jmp Solid
+    jsr Solid
+    bne .rts
+    dec tmp2
+    bpl .next
+    lda #0
 .rts
     rts
 

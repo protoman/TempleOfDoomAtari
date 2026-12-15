@@ -24,6 +24,7 @@ ulCol       ds 1
 frame       ds 1
 px          ds 1        ; left edge of the player in pixels
 py          ds 1        ; top line, 0..152
+anim        ds 1        ; counts steps, picks the walking frame
 face        ds 1        ; REFP0 value: 0 right, 8 left
 buttons     ds 1        ; held, see BTN_*
 prev        ds 1        ; held last frame

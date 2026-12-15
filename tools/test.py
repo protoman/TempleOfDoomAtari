@@ -60,7 +60,7 @@ check("stops at the left wall", 8 <= var("px") < e0, var("px"))
 go(x=76)
 for _ in range(100):
     e.frame("down")
-check("stops at the bottom wall", var("py") == 144, var("py"))
+check("stops at the bottom wall", var("py") == 152 - 12, var("py"))
 go(x=76, y=136)
 for _ in range(200):
     e.frame("up")

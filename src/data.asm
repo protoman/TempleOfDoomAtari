@@ -7,6 +7,14 @@ ColMask:
     .byte $80,$40,$20,$10,$08,$04,$02,$01
     .byte $01,$02,$04,$08,$10,$20,$40,$80
 
+PlayerLo:
+    .byte <PlayerGfx, <PlayerGfx2
+PlayerHi:
+    .byte >PlayerGfx, >PlayerGfx2
+
+ProbeDY:
+    .byte 0, PH/2-1, PH-1
+
 ItemOff:                    ; offset of an item's glyph in ItemGfx
     .byte 0,8,16,24,32
 
