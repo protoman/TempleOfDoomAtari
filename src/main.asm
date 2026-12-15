@@ -1,11 +1,17 @@
 ; ==============================================================================
 ; TEMPLE OF DOOM 2600 - 32K, F4 bankswitching (8 banks of 4K), NTSC
-;   bank 0  everything, for now
-;   bank 1-7 free. Every bank has the boot stub, the 2600 may power up in any of them.
+;   code first:  bank 0  kernel, game logic and what the kernel reads (PF0/PF1, sprites, HUD)
+;                bank 1  SaveKey, text screens (called with FAR from bank 0)
+;   free:        banks 2-6
+;   data last:   bank 7  rooms, fixed objects, items' start state, and the routines that read them
+; Every bank has the boot stub: a real 2600 may power up in any bank, so reset in any of them
+; must reach bank 0. Calls into banks 1 and 7 go through FAR and always return through bank 0,
+; so those banks never call each other.
 ; ==============================================================================
     processor 6502
     include "vcs.inc"
     include "ram.inc"
+    include "macros.inc"
 
 ; ---- buttons, as ReadInput builds them
 BTN_FIRE    = $01
@@ -25,6 +31,9 @@ POSADJ      = 3         ; PosObj puts the sprite this many pixels right of x, so
 PW          = 6         ; player width in pixels, the first PW columns of the 8 bit sprite
 PH          = 24        ; player height in lines (art/sprites.txt)
 MAX_INV     = 4
+REARM_X     = 24        ; a checkpoint or dropped item is live again this far (pixels) from it,
+REARM_Y     = 16        ; left/right and up/down
+GRACE_FRAMES = 60      ; RESET is ignored this long after boot
 HUD_X       = 48        ; left edge of the first of the six HUD glyphs
 
 ; ---- colours (NTSC)
@@ -36,6 +45,13 @@ COL_SEL     = $0E       ; underline: idle
 COL_ARMED   = $1E       ; fire held, will use the item on release
 COL_CANCEL  = $42       ; fire held, but you changed the item: release does nothing
 
+; ---- item ids
+ID_KEY      = 1
+ID_WHIP     = 2
+ID_TORCH    = 3
+ID_GEM      = 4
+ID_CHECK    = 5         ; the checkpoint: a fixed floor object, never in the inventory
+
 ; ---- sound effects
 SFX_PICK    = 0
 SFX_SWAP    = 1
@@ -45,17 +61,25 @@ SFX_NO      = 4
 SFX_DROP    = 5
 
 HOMESPOT    = $FFF4     ; reading it selects bank 0
+FARCALL     = $FFE6     ; X = bank, farVec = routine (ends with RTS), see STUB
+FARJMP      = $FFF0
+farVec      = nIptr     ; dead outside the picture and the vblank
 
     MAC BANK
         org {1} * $1000
         rorg $F000
     ENDM
 
-    MAC STUB
+    MAC STUB                ; in every bank, at the same addresses
         org {1} * $1000 + $FE0
         rorg $FFE0
-        lda HOMESPOT
+        lda HOMESPOT        ; reset: always continue in bank 0
         jmp ColdStart
+        lda $FFF4,x         ; FARCALL: switch to bank X ...
+        jsr FARJMP          ; ... whose copy of this runs the routine ...
+        lda HOMESPOT        ; ... and the way back is through bank 0 again
+        rts
+        jmp (farVec)
         org {1} * $1000 + $FFC
         rorg $FFFC
         .word $FFE0, $FFE0
@@ -66,12 +90,18 @@ HOMESPOT    = $FFF4     ; reading it selects bank 0
     include "game.asm"
     include "kernel.asm"
     include "data.asm"
+    echo "bank 0 ends at", .
     IF . > $FFE0
         ERR "bank 0 is full"
     ENDIF
-    echo "bank 0 ends at", .
     STUB 0
-    BANK 1
+    BANK 1                  ; SaveKey, text screens and what they read. Called with FAR.
+    include "savekey.asm"
+    include "text.asm"
+    echo "bank 1 ends at", .
+    IF . > $FFE0
+        ERR "bank 1 is full"
+    ENDIF
     STUB 1
     BANK 2
     STUB 2
@@ -84,4 +114,9 @@ HOMESPOT    = $FFF4     ; reading it selects bank 0
     BANK 6
     STUB 6
     BANK 7
+    include "data7.asm"
+    echo "bank 7 ends at", .
+    IF . > $FFE0
+        ERR "bank 7 is full"
+    ENDIF
     STUB 7

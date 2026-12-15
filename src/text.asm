@@ -1,0 +1,234 @@
+; ==============================================================================
+; Text screens: the 48 pixel two player trick (as in Rockbot), 3x5 font from art/texts.txt
+; through tools/gen.py. A string is 12 cells of 4 pixels. Full frames, timed with TIM64T.
+; ==============================================================================
+
+tPtr    = pptr          ; six pointers, 12 bytes: pptr, iptr, nIptr, icon 0-5
+
+    MAC TEXTPTRS        ; A = low, Y = high of a 30 byte string
+        sty tPtr+1
+        sty tPtr+3
+        sty tPtr+5
+        sty tPtr+7
+        sty tPtr+9
+        sty tPtr+11
+        clc
+        sta tPtr
+        adc #5
+        sta tPtr+2
+        adc #5
+        sta tPtr+4
+        adc #5
+        sta tPtr+6
+        adc #5
+        sta tPtr+8
+        adc #5
+        sta tPtr+10
+    ENDM
+
+    MAC TEXTLINE        ; one scanline of the 48 pixel string
+        ldy #{1}
+        lda (tPtr),y
+        sta GRP0
+        sta WSYNC
+        lda (tPtr+2),y
+        sta GRP1
+        lda (tPtr+4),y
+        sta GRP0
+        lda (tPtr+6),y
+        sta tmp
+        lda (tPtr+8),y
+        tax
+        lda (tPtr+10),y
+        tay
+        lda tmp
+        sta GRP1
+        stx GRP0
+        sty GRP1
+        sta GRP0
+    ENDM
+
+; ---- messages. X = message id. Up to three lines, 2x high, centred.
+MSG_NOKEY   = 1
+MSG_SAVED   = 2
+
+; Show message tmp2 for Y frames (0 = until RESET is pressed). The loop is here so that the
+; gap between frames is a few cycles: a frame must start early in a line to be 262 lines.
+MessageFrames subroutine
+    tya
+.frame
+    pha
+    jsr MessageFrame
+    pla
+    bne .counted
+    lda SWCHB
+    and #1
+    beq .done
+    lda #0
+    jmp .frame
+.counted
+    sec
+    sbc #1
+    bne .frame
+.done
+    rts
+
+MessageFrame subroutine     ; one whole 262 line frame of message tmp2
+    lda #2
+    sta VBLANK
+    sta VSYNC
+    sta WSYNC
+    sta WSYNC
+    sta WSYNC
+    lda #0
+    sta VSYNC
+    lda #T_VBLANK
+    sta TIM64T
+    lda #0
+    sta GRP0
+    sta GRP1
+    sta ENAM0
+    sta ENAM1
+    sta ENABL
+    sta REFP0
+    sta PF0
+    sta PF1
+    sta PF2
+    sta CTRLPF
+    sta COLUBK
+    sta VDELP0
+    sta VDELP1
+.vblank
+    lda INTIM
+    bne .vblank
+    sta WSYNC
+    lda #0
+    sta VBLANK              ; picture on
+    lda #227                ; expires mid-line, around line 190
+    sta TIM64T
+    ldx tmp2
+    lda MsgCol,x
+    jsr TextColor
+    ldx tmp2
+    lda MsgTop,x
+    tax
+    jsr Blank
+    jsr SetupText
+    ldx tmp2
+    lda MsgL1,x
+    jsr DrawLine
+    ldx #7
+    jsr Blank
+    ldx tmp2
+    lda MsgL2,x
+    jsr DrawLine
+    ldx #7
+    jsr Blank
+    ldx tmp2
+    lda MsgL3,x
+    jsr DrawLine
+.wait
+    lda INTIM
+    bne .wait
+    sta WSYNC
+    sta WSYNC               ; first line below the picture
+    lda #2
+    sta VBLANK
+    lda #T_OVER
+    sta TIM64T
+.over
+    lda INTIM
+    bne .over
+    sta WSYNC
+    rts
+
+DrawLine subroutine         ; A = string id, 0 = none
+    beq .none
+    tax
+    lda TxLo,x
+    ldy TxHi,x
+    TEXTPTRS
+    jmp Draw2x
+.none
+    rts
+
+; P0 at 55, P1 at 63, three close copies each, vertical delay (3 lines)
+SetupText subroutine
+    lda #3
+    sta NUSIZ0
+    sta NUSIZ1
+    sta VDELP0
+    sta VDELP1
+    lda #55
+    ldx #0
+    jsr TxPosObj
+    lda #63
+    ldx #1
+    jsr TxPosObj
+    sta WSYNC
+    sta HMOVE
+    sta WSYNC
+    sta HMCLR
+    rts
+
+    align 32                ; the loop must not cross a page
+TxPosObj subroutine         ; the same as PosObj in bank 0
+    sec
+    sbc #POSADJ
+    sta WSYNC
+    sec
+.div
+    sbc #15
+    bcs .div
+    eor #7
+    asl
+    asl
+    asl
+    asl
+    sta HMP0,x
+    sta RESP0,x
+    rts
+
+Draw2x subroutine
+    sta WSYNC
+    TEXTLINE 4
+    TEXTLINE 4
+    TEXTLINE 3
+    TEXTLINE 3
+    TEXTLINE 2
+    TEXTLINE 2
+    TEXTLINE 1
+    TEXTLINE 1
+    TEXTLINE 0
+    TEXTLINE 0
+    lda #0
+    sta WSYNC
+    sta GRP0
+    sta GRP1
+    sta GRP0
+    sta GRP1
+    rts
+
+TextColor subroutine
+    sta COLUP0
+    sta COLUP1
+    rts
+
+Blank subroutine            ; X lines of nothing
+.l
+    sta WSYNC
+    dex
+    bne .l
+    rts
+
+    include "../gen/text.inc"
+
+TxLo:   .byte 0, <TxSaveKey, <TxRequired, <TxThisGame, <TxSaved
+TxHi:   .byte 0, >TxSaveKey, >TxRequired, >TxThisGame, >TxSaved
+
+;              (none) NOKEY SAVED
+MsgTop: .byte 0,      40,    70
+MsgCol: .byte 0,      $0E,   $C8
+MsgL1:  .byte 0,      1,     4
+MsgL2:  .byte 0,      2,     0
+MsgL3:  .byte 0,      3,     0

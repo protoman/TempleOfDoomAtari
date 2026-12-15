@@ -4,7 +4,7 @@ SRC = $(wildcard src/*.asm src/*.inc)
 
 all: $(ROM)
 
-gen/stamp: tools/gen.py art/room.txt art/sprites.txt
+gen/stamp: tools/gen.py art/room.txt art/sprites.txt art/texts.txt
 	$(PY) tools/gen.py art gen
 	@touch $@
 
@@ -17,6 +17,7 @@ run: $(ROM)
 	stella -bs F4 $(ROM)
 
 test: $(ROM)
+	$(PY) tools/crossbank.py
 	$(PY) tools/test.py
 
 clean:

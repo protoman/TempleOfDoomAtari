@@ -15,15 +15,6 @@ PlayerHi:
 ProbeDY:
     .byte 0, 7, 15, 23      ; at most 8 lines apart, so a one row wall can not slip between
 
-ItemOff:                    ; offset of an item's glyph in ItemGfx
-    .byte 0,8,16,24,32
-
-; items by id: 1 key, 2 whip, 3 torch, 4 gem. Screen x - BIAS, and the room row.
-ItemInitX:
-    .byte 0, 100-BIAS, 32-BIAS, 120-BIAS, 60-BIAS
-ItemInitRow:
-    .byte 0, 14, 11, 6, 3
-
 ; HUD underline of inventory slot 0-3. They are the middle four of the six HUD glyph
 ; positions (x 64-95), so PF2 holds the first two, PF0 (right half) the other two.
 UlPF2:

@@ -45,3 +45,10 @@ Art is ASCII in `art/` (room and sprites), `tools/gen.py` turns it into `gen/*.i
 
 Kernel and timing notes are in the header comments of `kernel.asm`; general 2600 notes shared
 between projects are in `../2600_NOTES.md`.
+
+## SaveKey (required)
+
+The game needs a SaveKey (or AtariVox) in the right port. Without one it shows "SAVEKEY REQUIRED FOR THIS GAME".
+Walk onto the checkpoint (the small pillar on the right of the room) to save the room, position, inventory, item
+uses and the state of the world. RESET continues from the save; hold SELECT while pressing RESET to start over.
+Layout and rules: see `src/savekey.asm` and `../2600_NOTES.md`.

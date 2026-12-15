@@ -1,0 +1,5 @@
+# Label = text, at most 12 characters. A..Z 0..9 ( ) - ! . and space (tools/gen.py FONT)
+TxSaveKey = SAVEKEY
+TxRequired = REQUIRED FOR
+TxThisGame = THIS GAME
+TxSaved = GAME SAVED

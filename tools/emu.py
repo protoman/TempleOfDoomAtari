@@ -108,7 +108,7 @@ class Bus:
 
 
 class Emu:
-    def __init__(self, rom=ROOT / "bin/temple.bin", savekey=True, genesis=False):
+    def __init__(self, rom=ROOT / "bin/temple.bin", savekey=True, genesis=False, bank=7, swbcnt=0, startup_press=None):
         self.rom = Path(rom).read_bytes()
         assert len(self.rom) == 32768
         self.sym = {}
@@ -116,13 +116,15 @@ class Emu:
             m = re.match(r"(\S+)\s+([0-9a-f]{4})\b", line)
             if m:
                 self.sym[m[1]] = int(m[2], 16)
-        self.bank = 7
+        self.bank = bank          # F4 hardware powers up in any bank
         self.ram = bytearray(128)
         self.tia = [0] * 64
         self.key = SaveKey(savekey)
         self.genesis = genesis
         self.held = set()
         self.swacnt = 0
+        self.startup_press = startup_press   # (first, last) frame: RESET+SELECT read as pressed, like Stella does
+        self.swbcnt = swbcnt      # Stella randomises it at power-up; real RIOTs clear it
         self.timer = (0, 0)
         self.fresh = False
         self.work = {}
@@ -165,6 +167,8 @@ class Emu:
                 if r == 0x16:
                     self.timer = (v, self.mpu.processorCycles + 3)
                     self.fresh = True
+                elif r == 3:
+                    self.swbcnt = v
                 elif r == 1:
                     self.swacnt = v
                     self.key.lines(v)
@@ -191,7 +195,7 @@ class Emu:
                 v &= ~1
             if "select" in h:
                 v &= ~2
-            return v
+            return v & ~self.swbcnt     # a line set to output reads its latch: 0
         if r == 4:          # INTIM
             value, start = self.timer
             t = self.mpu.processorCycles - start
@@ -328,6 +332,8 @@ class Emu:
         """Run until the next VSYNC with these inputs held."""
         self.held = set(held)
         n = len(self.frames)
+        if self.startup_press and self.startup_press[0] <= n <= self.startup_press[1]:
+            self.held |= {"reset", "select"}
         for _ in range(200000):
             self.step()
             if len(self.frames) > n:

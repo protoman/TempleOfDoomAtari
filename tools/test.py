@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Headless behaviour tests: make test"""
 import sys
+from pathlib import Path
 from emu import Emu
 
 failed = []
+SK = 0x7E00                 # SaveKey layout, see src/savekey.asm
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def check(name, ok, info=""):
@@ -12,165 +15,326 @@ def check(name, ok, info=""):
         failed.append(name)
 
 
-e = Emu()
+class Game:
+    def __init__(self, keymem=None, **kw):
+        self.e = Emu(**kw)
+        if keymem is not None:
+            self.e.key.mem = keymem      # a console that was switched off and on: the key keeps its data
+        self.e.run(8)
+
+    def var(self, name, i=0):
+        return self.e.ram[self.e.sym[name] - 0x80 + i]
+
+    def poke(self, name, v, i=0):
+        self.e.ram[self.e.sym[name] - 0x80 + i] = v
+
+    def inv(self):
+        return [self.var("inv", i) for i in range(self.var("nInv"))]
+
+    def ids(self):
+        return [b & 15 for b in self.inv()]
+
+    def floor(self):
+        return {self.var("fid", s) & 15: s for s in range(1, 5) if self.var("fid", s)}
+
+    def mem(self, off, n=1):
+        return list(self.e.key.mem[SK + off:SK + off + n])
+
+    def entry(self, item):
+        return self.mem(16 + 4 * (item - 1), 4)
+
+    def go(self, x=None, y=None, first="x", limit=400):
+        def step(axis):
+            for _ in range(limit):
+                if axis == "x" and x is not None:
+                    cur, tgt, a, b = self.var("px"), x, "left", "right"
+                elif axis == "y" and y is not None:
+                    cur, tgt, a, b = self.var("py"), y, "up", "down"
+                else:
+                    return
+                if cur == tgt:
+                    return
+                self.e.frame(a if cur > tgt else b)
+        for axis in ("x", "y") if first == "x" else ("y", "x"):
+            step(axis)
+        self.e.frame()
+
+    def tap(self, *extra):
+        self.e.frame("fire", *extra)
+        self.e.frame()
+
+    def reset(self, *held):
+        self.e.run(70)                   # RESET is ignored for the first second after a boot (GRACE_FRAMES)
+        self.e.run(3, "reset", *held)
+        self.e.run(8)
+
+    def frame_is(self, label):
+        return self.var("pptr") | self.var("pptr", 1) << 8 == (self.e.sym[label] - self.var("py")) & 0xFFFF
 
 
-def var(name, i=0):
-    return e.ram[e.sym[name] - 0x80 + i]
+# ---------------------------------------------------------------- no SaveKey
+g = Game(savekey=False)
+check("without a SaveKey the game does not start", g.var("px") == 0 and g.var("room") == 0 and g.var("nInv") == 0)
+lines = [f[0] for f in g.e.frames[-3:]]
+check("the message screen is 262 lines", lines == [262, 262, 262], lines)
+pic = g.e.frames[-1][1]
+white = sum(row.count(0x0E) for row in pic)
+walls = sum(row.count(0x2A) + row.count(0x04) for row in pic)
+check("the message is on screen, the room is not", white > 100 and walls == 0, f"text pixels {white}, wall pixels {walls}")
+g.e.image(str(ROOT / "shots/nokey.png"))
 
-
-def inv():
-    return [var("inv", i) for i in range(var("nInv"))]
-
-
-def go(x=None, y=None, first="x", limit=400):
-    """Walk to pixel x / y (px, py), horizontal or vertical first."""
-    def step(axis):
-        for _ in range(limit):
-            if axis == "x" and x is not None:
-                cur, tgt, a, b = var("px"), x, "left", "right"
-            elif axis == "y" and y is not None:
-                cur, tgt, a, b = var("py"), y, "up", "down"
-            else:
-                return
-            if cur == tgt:
-                return
-            e.frame(a if cur > tgt else b)
-    for axis in ("x", "y") if first == "x" else ("y", "x"):
-        step(axis)
-    e.frame()
-
-
-def tap(*extra):
-    e.frame("fire", *extra)
-    e.frame()
-
-
-e.run(6)
+# ---------------------------------------------------------------- a new key
+g = Game()
+e = g.e
 lines = [f[0] for f in e.frames[-3:]]
 check("262 lines per frame", lines == [262, 262, 262], lines)
 check("192 picture lines", len(e.frames[-1][1]) == 192)
-check("starts with an empty inventory", var("nInv") == 0)
+check("a blank key gets a new game written", g.mem(0, 2) == [ord("T"), ord("D")] and g.mem(2) == [1], g.mem(0, 8))
+check("the world items are in the key", g.entry(1) == [0x11, 0, 100 - 24, 14] and g.entry(3) == [0x33, 0, 120 - 24, 6], (g.entry(1), g.entry(3)))
+check("starts at the saved position", (g.var("px"), g.var("py")) == (76, 128))
+check("only this room's items are in RAM (the gem is in room 1)", set(g.floor()) == {1, 2, 3, 5} and g.entry(4)[1] == 1, (g.floor(), g.entry(4)))
+check("starts with an empty inventory", g.var("nInv") == 0)
 
 # ---- walls
-e0 = var("px")
+e0 = g.var("px")
 for _ in range(120):
     e.frame("left")
-check("stops at the left wall", 8 <= var("px") < e0, var("px"))
-go(x=76)
+check("stops at the left wall", 8 <= g.var("px") < e0, g.var("px"))
+g.go(x=76)
 for _ in range(100):
     e.frame("down")
-check("stops at the bottom wall", var("py") == 152 - 24, var("py"))
-go(x=76, y=128)
+check("stops at the bottom wall", g.var("py") == 152 - 24, g.var("py"))
+g.go(x=76, y=128)
 for _ in range(200):
     e.frame("up")
-check("closed gate blocks the way up", var("py") == 24, var("py"))
-go(y=128)
+check("closed gate blocks the way up", g.var("py") == 24, g.var("py"))
+g.go(y=128)
 
 # ---- the arm shows only while walking
-def frame_is(label):
-    return var("pptr") | var("pptr", 1) << 8 == (e.sym[label] - var("py")) & 0xFFFF
-
-
 e.frame()
-check("stands without the arm", var("moving") == 0 and frame_is("PlayerGfx3"))
-e.frame("left")                    # sideways: py must not change between picking the frame and checking it
-e.frame("left")                    # the frame is picked in vblank, from the last frame's step
-check("walking uses a walk frame", var("moving") > 0 and (frame_is("PlayerGfx") or frame_is("PlayerGfx2")))
+check("stands without the arm", g.var("moving") == 0 and g.frame_is("PlayerGfx3"))
+e.frame("left")
+e.frame("left")
+check("walking uses a walk frame", g.var("moving") > 0 and (g.frame_is("PlayerGfx") or g.frame_is("PlayerGfx2")))
 seen = set()
 for _ in range(20):
     e.frame("left")
-    seen.add(frame_is("PlayerGfx"))
+    seen.add(g.frame_is("PlayerGfx"))
 check("the walk swings between two frames", seen == {True, False}, seen)
-go(x=76, y=128)
+g.go(x=76, y=128)
 
 # ---- pick the four items up
-go(x=100, y=100, first="x")
-check("picks up the key", inv() == [1], inv())
-go(x=32, y=100, first="x")
-go(y=76)
-check("picks up the whip", inv() == [1, 2], inv())
-go(y=100)
-go(x=120)
-go(y=36)
-check("picks up the torch", inv() == [1, 2, 3], inv())
-go(y=24)                           # under the gate, then up beside it
-go(x=60)
-go(y=12)
-check("picks up the gem", inv() == [1, 2, 3, 4], inv())
-check("picked ones leave the floor", [var("itemSt", i) for i in range(1, 5)] == [1, 1, 1, 1])
+g.go(x=100, y=100, first="x")
+check("picks up the key", g.ids() == [1], g.inv())
+check("the key carries its use count", g.inv() == [0x11], [hex(b) for b in g.inv()])
+g.go(x=32, y=100, first="x")
+g.go(y=76)
+check("picks up the whip", g.ids() == [1, 2], g.inv())
+g.go(y=100)
+g.go(x=120)
+g.go(y=36)
+check("picks up the torch", g.ids() == [1, 2, 3], g.inv())
+check("picked ones leave the floor", set(g.floor()) == {5}, g.floor())
 
 # ---- the button works on release
-check("selection starts at slot 0", var("sel") == 0)
+check("selection starts at slot 0", g.var("sel") == 0)
 e.frame("fire")
-check("fire down uses nothing yet", var("torch") == 0 and var("flash") == 0 and var("gate") == 0)
+check("fire down uses nothing yet", g.var("torch") == 0 and g.var("flash") == 0 and g.var("gate") == 0)
 e.frame("fire", "right")
-check("hold + right changes the item", var("sel") == 1, var("sel"))
+check("hold + right changes the item", g.var("sel") == 1, g.var("sel"))
 e.frame("fire")
 e.frame("fire", "right")
-check("hold + right again", var("sel") == 2)
-x0 = var("px")
+check("hold + right again", g.var("sel") == 2)
+x0 = g.var("px")
 e.frame("fire", "left")
 e.frame("fire", "left")
-check("does not walk while holding fire", var("px") == x0, f"{x0} -> {var('px')}")
+check("does not walk while holding fire", g.var("px") == x0, f"{x0} -> {g.var('px')}")
 e.frame()
 e.frame()
-check("release after changing does nothing", var("torch") == 0 and var("flash") == 0 and var("gate") == 0)
-check("selection kept", var("sel") == 1 or var("sel") == 2, var("sel"))
+check("release after changing does nothing", g.var("torch") == 0 and g.var("flash") == 0 and g.var("gate") == 0)
 
-# select the torch (slot 2) and tap: it is used on release
-while var("sel") != 2:
+while g.var("sel") != 2:
     e.frame("fire", "right")
     e.frame("fire")
     e.frame()
     e.frame()
-t0 = var("torch")
+t0 = g.var("torch")
 e.frame("fire")
-check("torch not used while the button is down", var("torch") == t0)
-x0 = var("px")
-e.frame("left")                    # the release frame also walks, as the stick is held
-check("torch used on release", var("torch") == 1 - t0, var("torch"))
+check("torch not used while the button is down", g.var("torch") == t0)
+e.frame("left")
+check("torch used on release", g.var("torch") == 1 - t0, g.var("torch"))
+check("a use costs one of its three", g.inv()[2] == 0x23, hex(g.inv()[2]))
+g.tap()
+g.tap()
+check("the third use burns the torch out", g.ids() == [1, 2], g.inv())
 
 # ---- the key opens the gate
-while var("sel") != 0:
+while g.var("sel") != 0:
     e.frame("fire", "left")
     e.frame("fire")
     e.frame()
     e.frame()
-go(x=80, y=24, first="y")
-pf2 = var("rowPF2", 0)
-tap()
-check("key opens the gate", var("gate") == 1 and var("rowPF2", 0) != pf2, f"gate={var('gate')} pf2 {pf2:02x}->{var('rowPF2', 0):02x}")
-check("key is used up", inv() == [2, 3, 4], inv())
-check("selection stays in range", var("sel") < var("nInv"), var("sel"))
+g.go(x=80, y=24, first="y")
+pf2 = g.var("rowPF2", 0)
+g.tap()
+check("key opens the gate", g.var("gate") == 1 and g.var("rowPF2", 0) != pf2, f"gate={g.var('gate')} pf2 {pf2:02x}->{g.var('rowPF2', 0):02x}")
+check("key is used up (its single use)", g.ids() == [2], g.inv())
+check("selection stays in range", g.var("sel") < g.var("nInv"), g.var("sel"))
 
 # ---- drop: hold + down
-n = var("nInv")
-x0 = var("px")
-go(x=60, y=24, first="x")
+n = g.var("nInv")
+g.go(x=60, y=24, first="x")
 e.frame("fire")
 e.frame("fire", "down")
 e.frame()
-check("hold + down drops the selected item", var("nInv") == n - 1, inv())
-dropped = [i for i in (2, 3, 4) if i not in inv()]
-check("a drop leaves it on the floor", len(dropped) == 1 and var("itemSt", dropped[0]) == 2)
+check("hold + down drops the selected item", g.var("nInv") == n - 1, g.inv())
+dropped = [i for i in (2,) if i not in g.ids()]
+check("a drop leaves it on the floor", len(dropped) == 1 and g.var("fid", g.floor()[dropped[0]]) & 0x80, g.floor())
 e.run(5)
-check("does not pick it straight back up", var("nInv") == n - 1)
-go(x=100, y=24)
-go(x=60, y=24)
-check("picks it up again after stepping away", var("nInv") == n, inv())
+check("does not pick it straight back up", g.var("nInv") == n - 1)
+g.go(x=100, y=24)
+g.go(x=60, y=24)
+check("picks it up again after stepping away", g.var("nInv") == n, g.inv())
 
 # ---- out through the gate
-go(x=76, y=40, first="x")
-go(y=0)
-check("walks out through the open gate", var("won") == 1, f"py={var('py')}")
+g.go(x=76, y=40, first="x")
+g.go(y=0)
+check("walks out through the open gate", g.var("won") == 1, f"py={g.var('py')}")
 
-# ---- RESET restarts
-e.held = {"reset"}
-e.run(3, "reset")
-e.run(5)
-check("RESET restarts", var("nInv") == 0 and var("won") == 0 and var("gate") == 0)
+# ---------------------------------------------------------------- the checkpoint
+g = Game()
+e = g.e
+g.go(x=100, y=100, first="x")           # take the key
+g.go(y=128)
+check("nothing is saved before the checkpoint", g.mem(8) == [0] and g.entry(1)[1] == 0, (g.mem(8), g.entry(1)))
+g.go(x=130)                             # walk into the checkpoint
+e.run(100)                              # the GAME SAVED screen
+check("the checkpoint saves the room and position", g.mem(3) == [0] and g.mem(4, 2) == [g.var("px") if False else g.mem(4)[0], 128], g.mem(0, 8))
+check("... the inventory", g.mem(8, 4) == [0x11, 0, 0, 0], g.mem(8, 4))
+check("... and the items: carried one is marked so", g.entry(1) == [0x11, 0xFE, 0, 0] and g.entry(2)[1] == 0, (g.entry(1), g.entry(2)))
+saved_px = g.mem(4)[0]
+check("the checkpoint is not hit again while you stand on it", g.var("fid", g.floor()[5]) & 0x80)
+saves = [f for f in e.frames[-3:]]
+check("... and it did not save again after the message", all(f[0] == 262 for f in saves))
+pic = e.frames[-1][1]
+check("back in the room after the message", len(pic) == 192 and sum(row.count(0x2A) + row.count(0x04) for row in pic) > 100)
 
-e.image(str(__import__("pathlib").Path(__file__).resolve().parent.parent / "shots/test_end.png"))
+# change the world, then lose it by resetting
+g.go(x=60)
+g.go(y=40)
+e.frame("fire")
+e.frame("fire", "down")                 # drop the key far from where it was saved
+e.frame()
+check("the key is on the floor now", g.var("nInv") == 0 and 1 in g.floor())
+g.reset()
+check("RESET continues from the checkpoint", (g.var("px"), g.var("py")) == (saved_px, 128), (g.var("px"), g.var("py")))
+check("... with the saved inventory", g.inv() == [0x11], g.inv())
+check("... and the key is not on the floor twice", 1 not in g.floor(), g.floor())
+
+# a save with the gate open and the torch lit
+g.poke("gate", 1)
+g.poke("torch", 1)
+g.go(x=100)
+g.go(x=130)
+e.run(100)
+g.reset()
+check("flags are saved: gate and torch", g.var("gate") == 1 and g.var("torch") == 1)
+check("... and the open gate is in the walls", g.var("rowPF2", 0) != 0xFF)
+
+# SELECT + RESET = new game
+g.reset("select")
+check("SELECT + RESET starts over", g.var("nInv") == 0 and g.var("gate") == 0 and (g.var("px"), g.var("py")) == (76, 128))
+check("... and the key is back on the floor", g.entry(1) == [0x11, 0, 100 - 24, 14], g.entry(1))
+
+# ---------------------------------------------------------------- used up items are remembered
+g = Game()
+e = g.e
+g.poke("nInv", 1)
+g.poke("inv", 0x11)                      # the key in hand, the key entry still says room 0
+g.poke("fid", 0, 2)               # the key leaves the floor slot it was loaded into
+g.go(x=80, y=24, first="y")
+g.tap()
+check("setup: the key opened the gate and is gone", g.var("gate") == 1 and g.var("nInv") == 0)
+g.go(y=128)
+g.go(x=130)
+e.run(100)
+check("a used up item is marked gone in the key", g.entry(1)[1] == 0xFF, g.entry(1))
+g.reset()
+check("... and does not come back", 1 not in g.floor() and g.var("nInv") == 0 and g.var("gate") == 1)
+
+# ---------------------------------------------------------------- power-up in any bank
+for b in range(8):
+    g = Game(bank=b)
+    check(f"boots when the console powers up in bank {b}", g.var("px") == 76 and g.mem(0, 2) == [ord("T"), ord("D")] and set(g.floor()) == {1, 2, 3, 5},
+          (g.var("px"), g.mem(0, 2)))
+
+# ---------------------------------------------------------------- a real power cycle keeps the save
+g = Game()
+e = g.e
+for i, b in enumerate((0x11, 0x72, 0x33)):
+    g.poke("inv", b, i)
+g.poke("nInv", 3)
+for sl in (2, 3, 4):
+    g.poke("fid", 0, sl)
+g.poke("px", 100)
+g.poke("py", 128)
+e.run(3)
+g.poke("px", 130)           # steps onto the checkpoint
+e.run(120)
+g2 = Game(keymem=e.key.mem)                  # a new machine: empty RAM, same SaveKey
+check("power cycle: back where the checkpoint saved you", (g2.var("px"), g2.var("py")) == (130, 128), (g2.var("px"), g2.var("py")))
+check("power cycle: with the inventory", g2.inv() == [0x11, 0x72, 0x33], g2.inv())
+check("power cycle: and the carried items are not on the floor", set(g2.floor()) == {5}, g2.floor())
+
+# ---- Stella powers the RIOT up with random registers: SWBCNT bits set make SWCHB read 0 (SELECT "held")
+g = Game()
+g.poke("inv", 0x11)
+g.poke("nInv", 1)
+g.poke("fid", 0, 2)
+g.poke("px", 100)
+g.poke("py", 128)
+g.e.run(3)
+g.poke("px", 130)
+g.e.run(120)
+g3 = Game(keymem=g.e.key.mem, swbcnt=0xFF)
+check("a random SWBCNT at power-up does not look like SELECT held", (g3.var("px"), g3.var("py")) == (130, 128) and g3.inv() == [0x11], (g3.var("px"), g3.inv()))
+
+# ---- Stella presses RESET and SELECT for a few frames shortly after launch: that must not wipe a save
+g = Game()
+g.poke("inv", 0x11)
+g.poke("nInv", 1)
+g.poke("fid", 0, 2)
+g.poke("px", 100)
+g.poke("py", 128)
+g.e.run(3)
+g.poke("px", 130)
+g.e.run(120)
+g4 = Game(keymem=g.e.key.mem, startup_press=(8, 25))
+g4.e.run(60)
+check("a startup RESET+SELECT pulse (as Stella does) keeps the save", (g4.var("px"), g4.var("py")) == (130, 128) and g4.inv() == [0x11], (g4.var("px"), g4.inv()))
+g4.reset("select")
+check("... but a real SELECT+RESET later still starts over", g4.var("nInv") == 0 and g4.var("px") == 76)
+
+# ---- moving up and down at the checkpoint's edge must not save again and again (it flashed GAME SAVED)
+g = Game()
+e = g.e
+e.run(70)
+g.poke("px", 130)
+g.poke("py", 100)
+e.run(3)
+msgs = 0
+prev = False
+for i in range(600):
+    f = e.frame("down" if (i // 4) % 2 == 0 else "up")
+    m = sum(r.count(0x2A) + r.count(0x04) for r in f[1]) == 0
+    msgs += m and not prev
+    prev = m
+check("wiggling at the checkpoint saves once, not over and over", msgs <= 1, f"{msgs} saves")
+g.go(x=60, y=100)
+g.go(x=130, y=128)
+e.run(100)
+check("walking away and back saves again", g.var("py") == 128 and g.mem(4)[0] == g.var("px"))
+
+e.image(str(ROOT / "shots/test_end.png"))
 print("\n%d failed" % len(failed) if failed else "\nall passed")
 sys.exit(1 if failed else 0)

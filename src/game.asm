@@ -16,32 +16,29 @@ ColdStart subroutine
     txs
     pha
     bne .clear
-    lda #>Icons
-    ldx #1
-.hi
-    sta icon,x
-    inx
-    inx
-    cpx #MAX_INV*2+1
-    bcc .hi
-    ldx #19
-.pf
-    lda RoomPF2,x
-    sta rowPF2,x
-    dex
-    bpl .pf
-    ldx #4
-.items
-    lda ItemInitX,x
-    sta itemX,x
-    lda ItemInitRow,x
-    sta itemRow,x
-    dex
-    bpl .items
-    lda #76
-    sta px
-    lda #152-PH
-    sta py
+    lda #0                  ; Stella powers the RIOT up with random registers (real ones are cleared):
+    sta SWACNT              ; a console switch line set to "output" reads 0, SELECT looks held and
+    sta SWBCNT              ; the save would be thrown away
+    lda #GRACE_FRAMES
+    sta grace
+    FAR 1, SkDetect
+    bcc .haveKey
+    lda #<MessageFrames     ; the game needs a SaveKey: say so, until RESET
+    sta farVec
+    lda #>MessageFrames
+    sta farVec+1
+    lda #MSG_NOKEY
+    sta tmp2
+    ldy #0                  ; until RESET
+    ldx #1                  ; bank 1
+    jsr FARCALL
+    jmp ColdStart
+.haveKey
+    FAR 1, LoadGame
+    bcc .loaded
+    jsr NewGame             ; nothing valid in the key, or SELECT held
+.loaded
+    jsr LoadRoom
 
 MainLoop subroutine
     lda #2
@@ -154,6 +151,11 @@ Logic subroutine
     lda #0
     sta moving
     jsr ReadInput
+    lda grace               ; Stella holds RESET (and SELECT) for a few frames after launch. Taken for a
+    beq .armed              ; restart it would start a new game and erase the save, so for the first
+    dec grace               ; second RESET is ignored
+    jmp .noReset
+.armed
     lda SWCHB
     and #1
     bne .noReset
@@ -291,9 +293,10 @@ DropItem subroutine         ; hold + down: put the selected item on the floor, w
     sta cancel
     lda nInv
     beq .ret
-    ldx sel
-    lda inv,x
-    sta dropK
+    jsr FreeSlot
+    cpx #0
+    beq .full
+    stx iter                ; the slot
     lda py
     clc
     adc #PH-4
@@ -305,23 +308,22 @@ DropItem subroutine         ; hold + down: put the selected item on the floor, w
     lda #1
 .rowOk
     sta dropR
-.try                        ; one floor item per row: the kernel only draws one
+.try                        ; one floor object per row: the kernel only draws one
     ldx #4
 .scan
-    cpx dropK
+    cpx iter
     beq .next
-    lda itemSt,x
-    and #1
-    bne .next
-    lda itemRow,x
+    lda fid,x
+    beq .next
+    lda fr,x
     cmp dropR
     beq .taken
 .next
     dex
     bne .scan
-    ldx dropK
+    ldx iter
     lda dropR
-    sta itemRow,x
+    sta fr,x
     lda px
     sec
     sbc #BIAS
@@ -331,9 +333,11 @@ DropItem subroutine         ; hold + down: put the selected item on the floor, w
     bne .nonZero
     lda #1
 .nonZero
-    sta itemX,x
-    lda #2
-    sta itemSt,x
+    sta fx,x
+    ldy sel
+    lda inv,y
+    ora #$80
+    sta fid,x
     jsr RemoveSel
     lda #SFX_DROP
     jmp PlaySfx
@@ -345,60 +349,111 @@ DropItem subroutine         ; hold + down: put the selected item on the floor, w
     lda #1
     sta dropR
     jmp .try
+.full
+    lda #SFX_NO
+    jmp PlaySfx
 .ret
     rts
 
-Pickup subroutine
+Pickup subroutine           ; walking onto a floor object: take it, or touch the checkpoint
     ldx #4
-.item
-    lda itemSt,x
-    and #1
-    bne .next               ; carried or used up
-    lda itemX,x
+.slot
+    lda fid,x
+    bne .live
+    jmp .next
+.live
+    lda fx,x
     clc
     adc #BIAS
-    sta tmp
+    sta tmp                 ; the glyph's x
+    lda fr,x
+    asl
+    asl
+    asl
+    sta tmp2                ; and its top line
+    lda fid,x
+    bpl .touch
+    ; Dropped or just saved (bit 7): not live until you have moved well away from it. Re-arming as
+    ; soon as you stepped off made small moves at its edge save again and again, flashing GAME SAVED.
+    lda px
+    sec
+    sbc tmp
+    clc
+    adc #REARM_X
+    cmp #REARM_X*2
+    bcs .rearm
+    lda py
+    sec
+    sbc tmp2
+    clc
+    adc #PH-3+REARM_Y
+    cmp #PH/2+5+REARM_Y*2
+    bcc .next               ; still near it
+.rearm
+    lda fid,x
+    and #$7F
+    sta fid,x
+    jmp .next
+.touch
     lda px
     sec
     sbc tmp
     clc
     adc #PW-1               ; the player's PW pixels against the glyph's 8
     cmp #PW+7
-    bcs .away
-    lda itemRow,x
-    asl
-    asl
-    asl
-    sta tmp
+    bcs .next
     lda py
     sec
-    sbc tmp
+    sbc tmp2
     clc
     adc #PH-3               ; feet only: the lower half of the player against the glyph's
     cmp #PH/2+5             ; lines 2-7
-    bcs .away
-    lda itemSt,x            ; touching it
-    bne .next               ; one we dropped: not until we step away
-    lda nInv
-    cmp #MAX_INV
     bcs .next
+    lda fid,x               ; touching it
+    and #$0F
+    cmp #ID_CHECK
+    beq .check
     ldy nInv
-    txa
+    cpy #MAX_INV
+    bcs .next
+    lda fid,x
     sta inv,y
     inc nInv
-    lda #1
-    sta itemSt,x
+    lda #0
+    sta fid,x
     lda #SFX_PICK
     jsr PlaySfx
     jmp .next
-.away
-    lda itemSt,x
-    beq .next
-    lda #0                  ; a dropped item we have left behind
-    sta itemSt,x
+.check
+    lda fid,x
+    ora #$80                ; disarmed until you walk away from it
+    sta fid,x
+    txa
+    pha
+    FAR 1, SaveGame
+    pla
+    tax
 .next
     dex
-    bne .item
+    beq .done
+    jmp .slot
+.done
+    rts
+
+Spend subroutine            ; one use of the selected item; the last one takes it out of the inventory
+    ldx sel
+    lda inv,x
+    and #$70
+    cmp #$70
+    beq .rts                ; no limit
+    lda inv,x
+    sec
+    sbc #$10
+    sta inv,x
+    and #$70
+    bne .rts
+    jmp RemoveSel
+.rts
     rts
 
 UseItem subroutine
@@ -406,11 +461,12 @@ UseItem subroutine
     beq .no
     ldx sel
     lda inv,x
-    cmp #1
+    and #$0F
+    cmp #ID_KEY
     beq .key
-    cmp #2
+    cmp #ID_WHIP
     beq .whip
-    cmp #3
+    cmp #ID_TORCH
     beq .torch
     lda #SFX_OK             ; the gem does nothing yet
     jmp PlaySfx
@@ -419,10 +475,11 @@ UseItem subroutine
     sta flash
     lda #SFX_USE
     jmp PlaySfx
-.torch
+.torch                      ; three uses
     lda torch
     eor #1
     sta torch
+    jsr Spend
     lda #SFX_USE
     jmp PlaySfx
 .key
@@ -438,16 +495,8 @@ UseItem subroutine
     bcs .no
     lda #1
     sta gate
-    ldx #2
-.open
-    ldy GateRows,x
-    lda GateOpenPF2,x
-    sta rowPF2,y
-    dex
-    bpl .open
-    lda #3
-    sta itemSt+1
-    jsr RemoveSel
+    FAR 7, OpenGate
+    jsr Spend               ; one use: the key is gone
     lda #SFX_OK
     jmp PlaySfx
 .no
@@ -584,16 +633,15 @@ BuildRows subroutine
     dex
     bpl .clear
     ldx #4
-.item
-    lda itemSt,x
-    and #1
-    bne .next
-    ldy itemRow,x
+.slot
+    lda fid,x
+    beq .next
+    ldy fr,x
     txa
     sta rowItem,y
 .next
     dex
-    bne .item
+    bne .slot
     rts
 
 HudPrep subroutine
@@ -603,10 +651,13 @@ HudPrep subroutine
     asl
     tay
     lda inv,x
+    and #$0F
     asl
     asl
     asl
     sta icon,y
+    lda #>Icons
+    sta icon+1,y
     inx
     cpx #MAX_INV
     bcc .icon
@@ -661,3 +712,42 @@ SfxTick subroutine
     lda #0
     sta AUDV0
     rts
+
+NewGame subroutine          ; defaults into RAM and into the key. Bank 0 drives, banks 1 and 7 do the parts.
+    FAR 1, NewResetRam
+    lda #1
+    sta iter
+.item
+    FAR 7, CopyDefault
+    FAR 1, PutEntry
+    inc iter
+    lda iter
+    cmp #N_ITEMS+1
+    bcc .item
+    FAR 1, NewSave
+    rts
+
+LoadRoom subroutine         ; walls, fixed objects and the world items of room `room`
+    FAR 7, LoadWalls
+    lda #0
+    ldx #4
+.clear
+    sta fid,x
+    dex
+    bne .clear
+    FAR 7, LoadStatic
+    FAR 1, LoadItems
+    rts
+
+FreeSlot subroutine         ; X = first free floor slot, 0 if all four are taken
+    ldx #1
+.look
+    lda fid,x
+    beq .rts
+    inx
+    cpx #5
+    bcc .look
+    ldx #0
+.rts
+    rts
+
