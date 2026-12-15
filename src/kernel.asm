@@ -34,6 +34,7 @@ RowStart                    ; ---- line 0: new row
     sta PF1
     lda rowPF2,x
     sta PF2
+    SHOTLINE                ; line 0 (after the playfield: it is the most urgent thing in the line)
     iny
     lda (iptr),y
     tax
@@ -43,12 +44,13 @@ RowStart                    ; ---- line 0: new row
     jmp ItemPath
 .plain
     lda (pptr),y
-    PLAIN                   ; line 1
-    PLAIN                   ; line 2
+    PLAIN                   ; line 1 (no room for the shot here: its enable stays as line 0 left it)
+    PLAINS                  ; line 2
 Line3
     sta WSYNC
     sta GRP0
     stx GRP1
+    SHOTLINE
     inc row
     lda row8
     clc
@@ -60,11 +62,12 @@ Line3
     stx GRP1
     PREP
     PREFETCH
-    PLAIN                   ; line 5
-    PLAIN                   ; line 6
+    PLAINS                  ; line 5
+    PLAINS                  ; line 6
     sta WSYNC               ; line 7
     sta GRP0
     stx GRP1
+    SHOTLINE
     lda nIptr
     sta iptr
     lda nIptr+1
@@ -81,6 +84,7 @@ Line3
 .hud
     sta WSYNC               ; H0: separator
     lda #0
+    sta ENAM0               ; the shot ends with the room
     sta GRP0
     sta GRP1
     sta CTRLPF
@@ -212,6 +216,7 @@ ItemPath                    ; lines 1 and 2 of a row with an item; A, X, Y as at
     sta GRP0
     lda (iptr),y
     sta GRP1
+    SHOTLINE
     PREFETCH
     jmp Line3
 

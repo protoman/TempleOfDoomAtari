@@ -15,6 +15,7 @@ row8        ds 1        ; row * 8
 hrow        ds 1        ; HUD glyph line
 tmp         ds 1
 tmp2        ds 1
+mptr        = tmp       ; the shot's pattern pointer (tmp, tmp2): set last in the vblank, used by the room lines only
 rowItem     ds 21       ; per room row: floor slot drawn there, 0 = none (+1 spare)
 rowPF2      ds 20       ; per room row: PF2, in RAM because the gate opens
 ulX         ds 1        ; HUD cursor (the ball) x under the selected slot, 0 = none
@@ -24,7 +25,6 @@ ulCol       ds 1
 frame       ds 1
 px          ds 1        ; left edge of the player in pixels
 py          ds 1        ; top line, 0..152-PH
-anim        ds 1        ; counts steps, picks the walking frame
 moving      ds 1        ; non-zero: the player stepped this frame (else the stand frame)
 opx         ds 1        ; the last position the TIA found free (CXP0FB), where a wall hit puts him back
 opy         ds 1
@@ -47,10 +47,12 @@ gate        ds 1
 torch       ds 1
 flash       ds 1
 won         ds 1
+shx         ds 1        ; the shot (missile 0): x of its left edge
+shy         ds 1        ; its top line (it is 2 lines tall), 0..159
+shd         ds 1        ; direction bits (BTN_*), bit 0 = boomerang, bit 1 = on its way back
+shn         ds 1        ; 0 = no shot, else the steps it has left
 sfxT        ds 1
-cx          ds 1        ; collision probe
-cy          ds 1
-msg         = cy        ; the message on screen while a message is up (the I2C code uses tmp/tmp2 meanwhile)
+msg         ds 1        ; the message on screen while a message is up (the I2C code uses tmp/tmp2 meanwhile)
 iter        ds 1
 dropR       ds 1
 saveStep    ds 1        ; 0 = nothing to save, else the next step of a checkpoint save (1-4 items, 5 inventory, 6 header)

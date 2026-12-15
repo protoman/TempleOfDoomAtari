@@ -54,21 +54,18 @@ MSG_SAVED   = 2
 
 ; Show message `msg` for Y frames (0 = until RESET is pressed). The loop is here so that the
 ; gap between frames is a few cycles: a frame must start early in a line to be 262 lines.
-MessageFrames subroutine
-    tya
+MessageFrames subroutine    ; the frame count is in RAM, not pushed: this is on the deepest stack path (the save)
+    sty dropR
 .frame
-    pha
     jsr MessageFrame
-    pla
+    lda dropR
     bne .counted
     lda SWCHB
     and #1
     beq .done
-    lda #0
     jmp .frame
 .counted
-    sec
-    sbc #1
+    dec dropR
     bne .frame
 .done
     rts

@@ -98,8 +98,10 @@ VBlankWork subroutine
     lda #COL_ITEM
     sta COLUP1
     lda #0
-    sta NUSIZ0
     sta NUSIZ1
+    lda #SHOT_W
+    sta NUSIZ0              ; player 0 single, missile 0 as wide as the shot
+    lda #0
     sta VDELP0
     sta VDELP1
     sta ENAM0
@@ -117,8 +119,8 @@ VBlankWork subroutine
     ldx #2                  ; stand, unless he stepped this frame
     lda moving
     beq .frame
-    ldx #0                  ; else walk A / walk B every 8 steps
-    lda anim
+    ldx #0                  ; else walk A / walk B
+    lda frame               ; every 8 frames of walking
     and #8
     beq .frame
     ldx #1
@@ -138,6 +140,11 @@ VBlankWork subroutine
 .right
     ldx #0
     jsr PosObj
+    lda shx
+    clc
+    adc #CURADJ             ; (a missile strobe, like the ball's, lands a pixel left of a player's)
+    ldx #2                  ; PosObj reaches RESM0 / HMM0 with X = 2
+    jsr PosObj
     sta WSYNC
     sta HMOVE
     sta WSYNC
@@ -152,6 +159,19 @@ VBlankWork subroutine
     sta iptr+1
     lda nCurX
     sta curX
+    lda shy                 ; the shot's pattern pointer, offset so that Y (the screen line) indexes it:
+    ldx shn                 ; ShotPat + 160 - shy. Without a shot, shy = 160 reads only zeros.
+    bne .shot
+    lda #160
+.shot
+    sta mptr+1
+    lda #<(ShotPat+160)
+    sec
+    sbc mptr+1
+    sta mptr
+    lda #>(ShotPat+160)
+    sbc #0
+    sta mptr+1
     rts
 
 ; ------------------------------------------------------------------ logic
@@ -650,9 +670,6 @@ MovePlayer subroutine
     beq .step
     inc py
 .step
-    lda moving
-    beq .rts
-    inc anim
 .rts
     rts
 

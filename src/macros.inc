@@ -13,6 +13,19 @@
         PREFETCH
     ENDM
 
+    MAC SHOTLINE            ; the shot's line: its enable for this screen line out of the pattern, Y = this line.
+        lda (mptr),y        ; A and X are dead between the two TIA writes of a line and PREFETCH
+        sta ENAM0
+    ENDM
+
+    MAC PLAINS              ; PLAIN, with the shot's enable. Only on lines with the cycles for it (see kernel.asm).
+        sta WSYNC
+        sta GRP0
+        stx GRP1
+        SHOTLINE
+        PREFETCH
+    ENDM
+
     MAC PREP                ; item pointer and x of the row named by row/row8 -> nIptr, nCurX
         ldx row
         lda rowItem,x           ; floor slot drawn in this row, 0 = none (slot 0 reads as empty)

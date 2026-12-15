@@ -1,6 +1,13 @@
 ; ---- room and sprites (generated from art/)
     include "../gen/room.inc"
 
+; The shot: the enable bit (bit 1) of ENAM0 for each screen line, read through a pointer offset by the shot's top line,
+; like the player. Two lines on, zeros around; with shy = 160 the room only ever reads the zeros.
+ShotPat:
+    ds 160, 0
+    .byte $02, $02
+    ds 158, 0
+
 PlayerLo:                   ; walk A, walk B, stand
     .byte <PlayerGfx, <PlayerGfx2, <PlayerGfx3
 PlayerHi:

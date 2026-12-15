@@ -350,9 +350,9 @@ for y in (24, 36, 60, 78, 96, 104, 112):
     for x in (40, 100):
         for moving, anim, face in ((0, 0, 0), (1, 0, 0), (1, 8, 8)):
             for held in ((), ("fire",)):
-                g.poke("px", x); g.poke("py", y); g.poke("moving", moving); g.poke("anim", anim); g.poke("face", face)
+                g.poke("px", x); g.poke("py", y); g.poke("moving", moving); g.poke("frame", 7 if anim else 0xFF); g.poke("face", face)
                 e.frame(*held)
-                g.poke("px", x); g.poke("py", y); g.poke("moving", moving); g.poke("anim", anim); g.poke("face", face)
+                g.poke("px", x); g.poke("py", y); g.poke("moving", moving); g.poke("frame", 7 if anim else 0xFF); g.poke("face", face)
                 e.wsync_log = []
                 f = e.frame(*held)
                 ws, e.wsync_log = e.wsync_log, None
@@ -504,6 +504,29 @@ e.run(70)
 f = e.frame()
 col = g.var("ulCol")
 check("no cursor and a 262 line frame without items", f[0] == 262 and not any(col in r for r in f[1][160:]), f[0])
+
+# ---- the shot (missile 0): where it is, and the kernel keeps its cycles with it on screen
+def shot_scene(x, y, px=20, py=128, held=()):
+    g = Game()
+    e = g.e
+    e.run(70)
+    for n, v in (("px", px), ("py", py), ("opx", px), ("opy", py), ("shx", x), ("shy", y), ("shn", 1)):
+        g.poke(n, v)
+    e.run(2)
+    e.wsync_log = []
+    f = e.frame(*held)
+    log = e.wsync_log
+    e.wsync_log = None
+    return f, log
+for x, y in ((80, 60), (60, 17), (110, 100), (30, 150)):
+    f, log = shot_scene(x, y, px=100 if x < 50 else 20)
+    rows = f[1]
+    bgc = rows[y + 1 - 0][x - 12] if False else None
+    lit = [(yy, [xx for xx in range(160) if rows[yy][xx] == 0x3E]) for yy in range(len(rows))]
+    xs = sorted({xx for yy, l in lit if yy < 160 for xx in l if abs(xx - x) < 6})
+    first = log[0][0]
+    slack = min(75 - c for l, c in log if l >= first + 40)
+    check(f"shot at ({x},{y}): drawn at x {xs[:1]}-{xs[-1:]}, frame {f[0]}, spare cycles {slack}", xs[:1] == [x] and xs[-1:] == [x + 1] and f[0] == 262 and slack >= 4, (xs, f[0], slack))
 
 e.image(str(ROOT / "shots/test_end.png"))
 print("\n%d failed" % len(failed) if failed else "\nall passed")

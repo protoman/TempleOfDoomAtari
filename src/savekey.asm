@@ -323,26 +323,22 @@ FlushOne subroutine         ; write back the world entry of item `iter`
 
 ; The checkpoint saves one step per message frame (the I2C work of all of it at once is ~570 lines and
 ; would roll the picture): steps 1-4 the world items, 5 the inventory, 6 the header that makes it valid.
-SaveStepRun subroutine
+SaveStepRun subroutine      ; each last call is a jmp: the RTS of the routine returns to our caller (saves 2 bytes of stack)
     lda saveStep
     beq .none
     cmp #N_ITEMS+1
     bcs .rest
     sta iter
-    jsr FlushOne
-    jmp .adv
+    inc saveStep
+    jmp FlushOne
 .rest
-    cmp #N_ITEMS+1
     bne .hdr
-    jsr SaveInv
-    jmp .adv
+    inc saveStep
+    jmp SaveInv
 .hdr
-    jsr SaveHeader
     lda #0
     sta saveStep
-    rts
-.adv
-    inc saveStep
+    jmp SaveHeader
 .none
     rts
 
