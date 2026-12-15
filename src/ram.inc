@@ -13,7 +13,7 @@ row8        ds 1        ; row * 8
 hrow        ds 1        ; HUD glyph line
 tmp         ds 1
 tmp2        ds 1
-icon        ds 12       ; six pointers to the HUD icons (lo, hi)
+icon        ds MAX_INV*2 ; pointers to the HUD icons (lo, hi)
 rowItem     ds 21       ; per room row: id of the floor item there, 0 = none (+1 spare)
 rowPF2      ds 20       ; per room row: PF2, in RAM because the gate opens
 ulPF2       ds 1        ; HUD underline of the selected slot
@@ -25,6 +25,7 @@ frame       ds 1
 px          ds 1        ; left edge of the player in pixels
 py          ds 1        ; top line, 0..152
 anim        ds 1        ; counts steps, picks the walking frame
+moving      ds 1        ; non-zero: the player stepped this frame (else the stand frame)
 face        ds 1        ; REFP0 value: 0 right, 8 left
 buttons     ds 1        ; held, see BTN_*
 prev        ds 1        ; held last frame
@@ -32,7 +33,7 @@ pressed     ds 1        ; went down this frame
 cancel      ds 1        ; non-zero: this hold of the button did something else, no use on release
 sel         ds 1        ; selected inventory slot
 nInv        ds 1
-inv         ds 6        ; item ids, 0 = empty
+inv         ds MAX_INV  ; item ids, 0 = empty
 itemX       ds 5        ; by item id. Screen x minus BIAS, so that 0 can mean "no item"
 itemRow     ds 5
 itemSt      ds 5        ; 0 on the floor, 1 carried, 2 dropped (not pickable until you step off), 3 used up

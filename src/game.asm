@@ -22,7 +22,7 @@ ColdStart subroutine
     sta icon,x
     inx
     inx
-    cpx #13
+    cpx #MAX_INV*2+1
     bcc .hi
     ldx #19
 .pf
@@ -40,7 +40,7 @@ ColdStart subroutine
     bpl .items
     lda #76
     sta px
-    lda #136
+    lda #152-PH
     sta py
 
 MainLoop subroutine
@@ -108,7 +108,10 @@ VBlankWork subroutine
     sta CTRLPF              ; reflected playfield
     lda face
     sta REFP0
-    ldx #0                  ; walking frame
+    ldx #2                  ; stand, unless he stepped this frame
+    lda moving
+    beq .frame
+    ldx #0                  ; else walk A / walk B every 8 steps
     lda anim
     and #8
     beq .frame
@@ -122,6 +125,11 @@ VBlankWork subroutine
     sbc #0
     sta pptr+1
     lda px
+    ldx face
+    beq .right
+    sec
+    sbc #8-PW               ; mirrored: the sprite's empty columns are on its left now
+.right
     ldx #0
     jsr PosObj
     sta WSYNC
@@ -143,6 +151,8 @@ VBlankWork subroutine
 ; ------------------------------------------------------------------ logic
 Logic subroutine
     inc frame
+    lda #0
+    sta moving
     jsr ReadInput
     lda SWCHB
     and #1
@@ -352,8 +362,8 @@ Pickup subroutine
     sec
     sbc tmp
     clc
-    adc #6
-    cmp #13
+    adc #PW-1               ; the player's PW pixels against the glyph's 8
+    cmp #PW+7
     bcs .away
     lda itemRow,x
     asl
@@ -364,8 +374,8 @@ Pickup subroutine
     sec
     sbc tmp
     clc
-    adc #PH-3
-    cmp #PH+5
+    adc #PH-3               ; feet only: the lower half of the player against the glyph's
+    cmp #PH/2+5             ; lines 2-7
     bcs .away
     lda itemSt,x            ; touching it
     bne .next               ; one we dropped: not until we step away
@@ -428,7 +438,7 @@ UseItem subroutine
     bcs .no
     lda #1
     sta gate
-    ldx #1
+    ldx #2
 .open
     ldy GateRows,x
     lda GateOpenPF2,x
@@ -459,6 +469,7 @@ MovePlayer subroutine
     bne .noRight
     inc px
     inc anim
+    inc moving
 .noRight
     lda buttons
     and #BTN_LEFT
@@ -473,6 +484,7 @@ MovePlayer subroutine
     bne .noLeft
     dec px
     inc anim
+    inc moving
 .noLeft
     lda buttons
     and #BTN_UP
@@ -486,6 +498,7 @@ MovePlayer subroutine
     bne .noUp
     dec py
     inc anim
+    inc moving
 .noUp
     lda buttons
     and #BTN_DOWN
@@ -497,13 +510,14 @@ MovePlayer subroutine
     bne .noDown
     inc py
     inc anim
+    inc moving
 .noDown
     rts
 
 CanStand subroutine         ; A = x, Y = y: Z set if the 8 x PH sprite fits there
-    sta cx                  ; probes on both sides at the top, middle and bottom: a one row
-    sty cy                  ; wall can not slip between them
-    lda #2
+    sta cx                  ; probes on both sides at four heights (ProbeDY)
+    sty cy
+    lda #3
     sta tmp2
 .next
     ldx tmp2
@@ -521,7 +535,7 @@ CanStand subroutine         ; A = x, Y = y: Z set if the 8 x PH sprite fits ther
     tay
     lda cx
     clc
-    adc #7
+    adc #PW-1
     jsr Solid
     bne .rts
     dec tmp2

@@ -22,8 +22,9 @@ BIAS        = 24        ; items are positioned from inside a line, 9 cycles (27 
                         ; the textbook routine, which lands 3 pixels right of its x.
                         ; Item x in RAM is screen x - BIAS, so that 0 can mean "no item".
 POSADJ      = 3         ; PosObj puts the sprite this many pixels right of x, so it takes x-3
-PH          = 12        ; player height in lines (art/sprites.txt)
-MAX_INV     = 6
+PW          = 6         ; player width in pixels, the first PW columns of the 8 bit sprite
+PH          = 24        ; player height in lines (art/sprites.txt)
+MAX_INV     = 4
 HUD_X       = 48        ; left edge of the first of the six HUD glyphs
 
 ; ---- colours (NTSC)

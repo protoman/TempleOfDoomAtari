@@ -2,7 +2,7 @@
 ; Display. 192 lines:
 ;   1       first picture line (VBLANK goes off in it)
 ;   160     the room, 20 rows of 8 lines, 40 column reflected playfield
-;   31      HUD: separator, six item icons (48 pixel sprite), underline of the selected one
+;   31      HUD: separator, four item icons (48 pixel sprite, two glyphs empty), underline
 ;
 ; Room lines: P0 is the player, P1 the floor items. Both gfx values for a line are fetched
 ; on the line before and written right after WSYNC (before cycle 22), so a line never
@@ -150,21 +150,22 @@ Line3
     sta WSYNC               ; H9
     lda #7
     sta hrow
-.glyph                      ; H10-H17. The classic 48 pixel loop, see the timing in the notes.
-    ldy hrow
-    lda (icon),y
+.glyph                      ; H10-H17. The classic 48 pixel loop; glyphs 0 and 1 are empty and the
+    ldy hrow                ; inventory is glyphs 2-5, centred. The writes at cycles 42/45/48/51
+    lda #0                  ; are what place each glyph, so the padding keeps them there.
     sta GRP0
     sta WSYNC
-    lda (icon+2),y
     sta GRP1
-    lda (icon+4),y
+    lda (icon),y
     sta GRP0
-    lda (icon+10),y
-    sta tmp
-    lda (icon+8),y
-    tax
     lda (icon+6),y
+    sta tmp
+    lda (icon+4),y
+    tax
+    lda (icon+2),y
     ldy tmp
+    nop
+    bit tmp
     sta GRP1
     stx GRP0
     sty GRP1

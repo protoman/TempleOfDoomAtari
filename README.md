@@ -21,7 +21,7 @@ the button is held (it will use the item on release) and red once the hold was c
 
 ## The room
 
-Walk over an item to take it (six slots). The gate at the top is locked: stand under it and use
+Walk over an item to take it (four slots). The gate at the top is locked: stand under it and use
 the key. The torch lights the room, the whip cracks, the gem does nothing yet. Walk out of the
 open gate to finish.
 

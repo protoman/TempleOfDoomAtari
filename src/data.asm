@@ -7,13 +7,13 @@ ColMask:
     .byte $80,$40,$20,$10,$08,$04,$02,$01
     .byte $01,$02,$04,$08,$10,$20,$40,$80
 
-PlayerLo:
-    .byte <PlayerGfx, <PlayerGfx2
+PlayerLo:                   ; walk A, walk B, stand
+    .byte <PlayerGfx, <PlayerGfx2, <PlayerGfx3
 PlayerHi:
-    .byte >PlayerGfx, >PlayerGfx2
+    .byte >PlayerGfx, >PlayerGfx2, >PlayerGfx3
 
 ProbeDY:
-    .byte 0, PH/2-1, PH-1
+    .byte 0, 7, 15, 23      ; at most 8 lines apart, so a one row wall can not slip between
 
 ItemOff:                    ; offset of an item's glyph in ItemGfx
     .byte 0,8,16,24,32
@@ -24,11 +24,12 @@ ItemInitX:
 ItemInitRow:
     .byte 0, 14, 11, 6, 3
 
-; HUD underline of slot 0-5
+; HUD underline of inventory slot 0-3. They are the middle four of the six HUD glyph
+; positions (x 64-95), so PF2 holds the first two, PF0 (right half) the other two.
 UlPF2:
-    .byte $03,$0C,$30,$C0,$00,$00
+    .byte $30,$C0,$00,$00
 UlPF0:
-    .byte $00,$00,$00,$00,$30,$C0
+    .byte $00,$00,$30,$C0
 
 ; dark room, then lit by the torch
 ColPF:

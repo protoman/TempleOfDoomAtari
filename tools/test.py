@@ -60,25 +60,43 @@ check("stops at the left wall", 8 <= var("px") < e0, var("px"))
 go(x=76)
 for _ in range(100):
     e.frame("down")
-check("stops at the bottom wall", var("py") == 152 - 12, var("py"))
-go(x=76, y=136)
+check("stops at the bottom wall", var("py") == 152 - 24, var("py"))
+go(x=76, y=128)
 for _ in range(200):
     e.frame("up")
-check("closed gate blocks the way up", var("py") == 16, var("py"))
-go(y=136)
+check("closed gate blocks the way up", var("py") == 24, var("py"))
+go(y=128)
+
+# ---- the arm shows only while walking
+def frame_is(label):
+    return var("pptr") | var("pptr", 1) << 8 == (e.sym[label] - var("py")) & 0xFFFF
+
+
+e.frame()
+check("stands without the arm", var("moving") == 0 and frame_is("PlayerGfx3"))
+e.frame("left")                    # sideways: py must not change between picking the frame and checking it
+e.frame("left")                    # the frame is picked in vblank, from the last frame's step
+check("walking uses a walk frame", var("moving") > 0 and (frame_is("PlayerGfx") or frame_is("PlayerGfx2")))
+seen = set()
+for _ in range(20):
+    e.frame("left")
+    seen.add(frame_is("PlayerGfx"))
+check("the walk swings between two frames", seen == {True, False}, seen)
+go(x=76, y=128)
 
 # ---- pick the four items up
-go(x=100, y=112, first="x")
+go(x=100, y=100, first="x")
 check("picks up the key", inv() == [1], inv())
-go(x=32, y=88, first="y")
-go(x=32, y=88, first="x")
+go(x=32, y=100, first="x")
+go(y=76)
 check("picks up the whip", inv() == [1, 2], inv())
 go(y=100)
 go(x=120)
-go(y=48)
+go(y=36)
 check("picks up the torch", inv() == [1, 2, 3], inv())
-go(y=24)
+go(y=24)                           # under the gate, then up beside it
 go(x=60)
+go(y=12)
 check("picks up the gem", inv() == [1, 2, 3, 4], inv())
 check("picked ones leave the floor", [var("itemSt", i) for i in range(1, 5)] == [1, 1, 1, 1])
 
@@ -119,7 +137,7 @@ while var("sel") != 0:
     e.frame("fire")
     e.frame()
     e.frame()
-go(x=80, y=20, first="x")
+go(x=80, y=24, first="y")
 pf2 = var("rowPF2", 0)
 tap()
 check("key opens the gate", var("gate") == 1 and var("rowPF2", 0) != pf2, f"gate={var('gate')} pf2 {pf2:02x}->{var('rowPF2', 0):02x}")
