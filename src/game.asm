@@ -196,7 +196,7 @@ Logic subroutine
     and #BTN_DOWN
     beq .after
     jsr DropItem
-    jmp .after
+    jmp .moved              ; no pickup this frame: the TIA has not seen the dropped item yet
 .fireUp
     lda prev                ; ---- released this frame, and nothing else was done with it
     and #BTN_FIRE
@@ -208,6 +208,7 @@ Logic subroutine
     jsr MovePlayer
 .after
     jsr Pickup
+.moved
     lda gate
     beq .done
     lda py
@@ -384,8 +385,17 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
     sta tmp2                ; and its top line
     lda fid,x
     bpl .touch
-    ; Dropped or just saved (bit 7): not live until you have moved well away from it. Re-arming as
-    ; soon as you stepped off made small moves at its edge save again and again, flashing GAME SAVED.
+    ; Dropped or just saved (bit 7): not live until you have stepped off it.
+    lda fid,x
+    and #$0F
+    cmp #ID_CHECK
+    beq .distance
+    bit CXPPMM              ; a dropped item: armed again as soon as no pixel of him touches an object
+    bmi .next
+    jmp .rearm
+.distance
+    ; The checkpoint wants more: re-arming it as soon as you stepped off made small moves at its edge
+    ; save again and again, flashing GAME SAVED. So he has to move well away from it.
     lda px
     sec
     sbc tmp
@@ -514,11 +524,13 @@ UseItem subroutine
     jmp PlaySfx
 
 ; ---- movement
-; Walls are the TIA's job. He moves one pixel on ONE axis per frame; the frame is drawn there; the next Logic reads
-; CXP0FB (player 0 over playfield, pixel exact) and, if it hit, puts him back where the last free frame had him.
+; Walls are the TIA's job. He moves one pixel on each held axis per frame; the frame is drawn there; the next Logic
+; reads CXP0FB (player 0 over playfield, pixel exact) and, if it hit, puts him back where the last free frame had him.
 ; No wall tables, no probes: a few cycles instead of ~700. Costs: one frame of latency, and when pushing at a wall
-; he is drawn one pixel into it for that frame. A direction that hit stays off until released (so a wall does not
+; he is drawn one pixel into it for that frame. A single axis that hit stays off until released (so a wall does not
 ; flicker) and is retried every 16th frame (so he walks into a gap that slid under him, or a gate that opened).
+; A DIAGONAL that hit does not say which axis it was, so the next frames try the horizontal part alone, then the
+; vertical part alone (`probe`), and only the axis that hit is blocked: he slides along the wall at full speed.
 Collide subroutine
     bit CXP0FB
     bpl .free
@@ -526,15 +538,51 @@ Collide subroutine
     sta px
     lda opy
     sta py                  ; back to the last free spot
+    lda probe
+    bne .probeHit
+    lda moving
+    and #BTN_UP|BTN_DOWN
+    beq .single
+    lda moving
+    and #BTN_LEFT|BTN_RIGHT
+    beq .single
+    lda #1                  ; a diagonal hit: which part was it?
+    sta probe
+    rts
+.single
     lda blocked
-    ora moving              ; moving = the direction that was tried
+    ora moving              ; moving = the direction(s) that were tried
     sta blocked
+    rts
+.probeHit
+    lda blocked
+    ora moving
+    sta blocked
+    ldx probe
+    lda #2                  ; the horizontal part hit: the vertical one is tried next
+    cpx #1
+    beq .setProbe
+    lda #0                  ; the vertical part hit as well (a corner): done
+.setProbe
+    sta probe
     rts
 .free
     lda px
     sta opx
     lda py
     sta opy
+    lda probe
+    beq .rts
+    cmp #1
+    bne .end
+    lda buttons             ; the horizontal part alone was free: the vertical one was the wall
+    and #BTN_UP|BTN_DOWN
+    ora blocked
+    sta blocked
+.end
+    lda #0
+    sta probe
+.rts
     rts
 
 MovePlayer subroutine
@@ -549,23 +597,25 @@ MovePlayer subroutine
     lda buttons
     eor blocked             ; blocked is a subset of buttons: what is held and not blocked
     and #$F0
-    beq .rts
+    bne .some
+    sta probe
+    rts
+.some
     sta tmp
-    lda frame
-    and #1                  ; one axis per frame, alternating; when only one axis is wanted it is that one
+    lda probe
+    beq .all
+    cmp #1
     bne .vert
-    lda tmp
+    lda tmp                 ; probing: the horizontal part alone ...
     and #BTN_LEFT|BTN_RIGHT
     bne .pick
-    lda tmp
-    and #BTN_UP|BTN_DOWN
-    jmp .pick
+    beq .all
 .vert
-    lda tmp
+    lda tmp                 ; ... then the vertical part alone
     and #BTN_UP|BTN_DOWN
     bne .pick
+.all
     lda tmp
-    and #BTN_LEFT|BTN_RIGHT
 .pick
     sta moving
     and #BTN_RIGHT
@@ -573,31 +623,36 @@ MovePlayer subroutine
     lda #0
     sta face
     inc px
-    jmp .step
+    jmp .vertical
 .noRight
     lda moving
     and #BTN_LEFT
-    beq .noLeft
+    beq .vertical
     lda #8
     sta face
     dec px
-    jmp .step
-.noLeft
+.vertical
     lda moving
     and #BTN_UP
     beq .down
     lda py
-    beq .stay               ; top of the screen
+    bne .up
+    lda moving
+    and #~BTN_UP
+    sta moving              ; top of the screen
+    jmp .step
+.up
     dec py
     jmp .step
 .down
+    lda moving
+    and #BTN_DOWN
+    beq .step
     inc py
 .step
+    lda moving
+    beq .rts
     inc anim
-    rts
-.stay
-    lda #0
-    sta moving
 .rts
     rts
 

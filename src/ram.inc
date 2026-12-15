@@ -28,6 +28,7 @@ anim        ds 1        ; counts steps, picks the walking frame
 moving      ds 1        ; non-zero: the player stepped this frame (else the stand frame)
 opx         ds 1        ; the last position the TIA found free (CXP0FB), where a wall hit puts him back
 opy         ds 1
+probe       ds 1        ; 0, or after a diagonal hit: 1 = trying only the horizontal part, 2 = only the vertical
 blocked     ds 1        ; directions that hit a wall, not tried again until released (or every 16th frame)
 face        ds 1        ; REFP0 value: 0 right, 8 left
 buttons     ds 1        ; held, see BTN_*

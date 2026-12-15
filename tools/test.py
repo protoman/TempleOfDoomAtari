@@ -418,8 +418,8 @@ for face in (0, 8):
     huds.append([bytes(r) for r in e.frame()[1][-31:]])
 check("HUD icons look the same facing left or right", huds[0] == huds[1])
 
-# ---- pickup is the TIA's call (CXPPMM): pixels must overlap, not just a box
-for dx, expect in ((-5, 0), (0, 1)):          # the key's glyph is at x=100, its row top at 112
+# ---- pickup is the TIA's call (CXPPMM): pixels must overlap
+for dx, expect in ((-6, 0), (-3, 1), (0, 1), (4, 1), (8, 0)):          # the key's glyph is at x=100, its row top at 112
     g = Game()
     e = g.e
     e.run(70)
@@ -428,7 +428,60 @@ for dx, expect in ((-5, 0), (0, 1)):          # the key's glyph is at x=100, its
     g.poke("opx", 100 + dx)
     g.poke("opy", 112)
     e.run(3)
-    check(f"key pickup with the player {dx:+d} px off: {'taken' if expect else 'left alone'}", g.var("nInv") == expect, g.inv())
+    check(f"key pickup {dx:+d} px off: {'taken' if expect else 'left alone'}", g.var("nInv") == expect, g.inv())
+
+# ---- a dropped item is armed again as soon as no pixel of him touches it (not 24 px away), from every side
+def drop_and_return(away, back):
+    g = Game()
+    e = g.e
+    e.run(70)
+    g.poke("nInv", 1)
+    g.poke("inv", 0x11)
+    g.poke("fid", 0, 2)                 # the key is in his hand, not on the floor
+    for name, v in (("px", 100), ("py", 108), ("opx", 100), ("opy", 108)):
+        g.poke(name, v)
+    e.run(2)
+    e.frame("fire")
+    e.frame("fire", "down")             # drop it right here
+    e.run(3)
+    dropped = g.var("nInv") == 0 and bool(g.floor())
+    for _ in range(away[1]):
+        e.frame(away[0])                # step off
+    held_off = g.var("nInv") == 0
+    for _ in range(back[1]):
+        e.frame(back[0])                # and back onto it
+    return dropped, held_off, g.var("nInv")
+
+for away, back, name in ((("left", 12), ("right", 12), "left and back"), (("right", 12), ("left", 12), "right and back"),
+                         (("up", 20), ("down", 24), "up and back"), (("left", 12), ("right", 40), "left and across it")):
+    dropped, held_off, got = drop_and_return(away, back)
+    check(f"dropped item: not taken straight back, taken again after stepping {name}", dropped and held_off and got == 1, (dropped, held_off, got))
+
+# ---- diagonals are as fast as a straight line per axis, and slide along walls
+def walk(keys, x0, y0, n):
+    g = Game()
+    e = g.e
+    e.run(70)
+    for name, v in (("px", x0), ("py", y0), ("opx", x0), ("opy", y0)):
+        g.poke(name, v)
+    e.run(2)
+    lens = set()
+    for _ in range(n):
+        lens.add(e.frame(*keys)[0])
+    return g.var("px") - x0, g.var("py") - y0, lens
+
+dxm, dym, lens = walk(("up", "right"), 70, 100, 20)
+check("diagonal up+right: one pixel per axis per frame", (dxm, dym) == (20, -20) and lens == {262}, (dxm, dym, lens))
+dxm, dym, lens = walk(("up", "left"), 90, 100, 20)
+check("diagonal up+left: one pixel per axis per frame", (dxm, dym) == (-20, -20) and lens == {262}, (dxm, dym, lens))
+dxm, dym, lens = walk(("right",), 70, 100, 20)
+check("straight right: one pixel per frame", (dxm, dym) == (20, 0), (dxm, dym))
+# into the left wall (x = 8) going up+left: he slides up it
+dxm, dym, lens = walk(("up", "left"), 12, 100, 60)
+check("diagonal into a wall slides along it at near full speed", dym <= -50 and lens == {262}, (dxm, dym, lens))
+# into the bottom wall going down+right: slides right along the floor
+dxm, dym, lens = walk(("down", "right"), 60, 120, 40)
+check("down+right into the floor slides along it", dxm >= 30 and lens == {262}, (dxm, dym, lens))
 
 # ---- the HUD cursor is the TIA ball: 8 wide, three lines, under the selected slot; none without items
 for sel in range(4):
