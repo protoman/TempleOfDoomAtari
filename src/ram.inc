@@ -1,0 +1,48 @@
+; Zero page: the 128 bytes of RIOT RAM. The stack grows down from $FF.
+    seg.u ram
+    org $80
+
+; ---- kernel
+pptr        ds 2        ; player graphics, already offset by -py so Y = screen line indexes it
+iptr        ds 2        ; floor item graphics of the current row, offset by -row*8
+nIptr       ds 2        ; the same for the next row, copied in on the last line of a row
+curX        ds 1        ; x of the item in this row, 0 = none (already minus BIAS, see kernel.asm)
+nCurX       ds 1
+row         ds 1        ; room row 0..19 being drawn
+row8        ds 1        ; row * 8
+hrow        ds 1        ; HUD glyph line
+tmp         ds 1
+tmp2        ds 1
+icon        ds 12       ; six pointers to the HUD icons (lo, hi)
+rowItem     ds 21       ; per room row: id of the floor item there, 0 = none (+1 spare)
+rowPF2      ds 20       ; per room row: PF2, in RAM because the gate opens
+ulPF2       ds 1        ; HUD underline of the selected slot
+ulPF0       ds 1
+ulCol       ds 1
+
+; ---- game
+frame       ds 1
+px          ds 1        ; left edge of the player in pixels
+py          ds 1        ; top line, 0..152
+face        ds 1        ; REFP0 value: 0 right, 8 left
+buttons     ds 1        ; held, see BTN_*
+prev        ds 1        ; held last frame
+pressed     ds 1        ; went down this frame
+cancel      ds 1        ; non-zero: this hold of the button did something else, no use on release
+sel         ds 1        ; selected inventory slot
+nInv        ds 1
+inv         ds 6        ; item ids, 0 = empty
+itemX       ds 5        ; by item id. Screen x minus BIAS, so that 0 can mean "no item"
+itemRow     ds 5
+itemSt      ds 5        ; 0 on the floor, 1 carried, 2 dropped (not pickable until you step off), 3 used up
+gate        ds 1
+torch       ds 1
+flash       ds 1
+won         ds 1
+sfxT        ds 1
+cx          ds 1        ; collision probe
+cy          ds 1
+dropK       ds 1
+dropR       ds 1
+
+    echo "RAM used:", (. - $80)d, "bytes, stack room:", ($100 - .)d

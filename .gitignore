@@ -1,0 +1,7 @@
+.venv/
+gen/
+bin/
+shots/
+.stella_base/
+.stella_pid
+__pycache__/
