@@ -216,6 +216,14 @@ VBlankWork subroutine
     ldx #4
     jsr PosObj
 .noMarkers
+    lda room
+    cmp #ROOM_MAZE
+    bne .noForest
+    lda #COL_TREES
+    sta COLUPF
+    lda #COL_FOREST
+    sta COLUBK
+.noForest
     sta WSYNC
     sta HMOVE
     sta WSYNC
@@ -316,7 +324,12 @@ Logic subroutine
     cmp #ROOM_PLANE
     bne .moved
     FAR 2, PlaneStep
+    jmp .after2
 .moved
+    cmp #ROOM_MAZE
+    bne .after2
+    FAR 2, MazeStep
+.after2
     lda gate
     beq .done
     lda py
@@ -664,6 +677,15 @@ NpcTalk subroutine          ; `talk` = the id of what was touched, and its slot 
     rts
 
 NpcFinish subroutine        ; the beep or the buzz is over
+    lda room
+    cmp #ROOM_MAZE
+    bne .notMaze
+    lda mazeStep
+    cmp #4
+    beq .advance            ; four right in a row: out of the forest
+    FAR 2, MazeCentre       ; otherwise the next clearing, or the first one again
+    rts
+.notMaze
     lda npcWho
     and #NPC_WRONG
     beq .advance
@@ -740,6 +762,11 @@ LoadRoom subroutine         ; fixed objects and the world items of room `room` (
     bne .noPlane
     FAR 2, PlaneInit
 .noPlane
+    lda room
+    cmp #ROOM_MAZE
+    bne .noMaze
+    FAR 2, MazeInit
+.noMaze
     rts
 
 

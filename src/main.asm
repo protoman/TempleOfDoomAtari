@@ -1,5 +1,5 @@
 ; ==============================================================================
-; TEMPLE OF DOOM 2600 - 32K, F4 bankswitching (8 banks of 4K), NTSC
+; TEMPLE OF FATE 2600 - 32K, F4 bankswitching (8 banks of 4K), NTSC
 ;   code first:  bank 0  kernel, game logic and what the kernel reads (PF0/PF1, sprites, HUD)
 ;                bank 1  SaveKey, text screens (called with FAR from bank 0)
 ;   free:        banks 2-6
@@ -73,6 +73,8 @@ ID_PATRON   = 7         ; for everybody) is drawn on the row below by a spare sl
 ID_GUARD    = 11        ; the guard of the plane
 ID_LOWER    = 12
 SLOT_LOW    = 6         ; the spare slots of the lower halves (never scanned for pickup: x is always 0)
+COL_FOREST  = $E2       ; the maze: olive brown ground
+COL_TREES   = $C6
 COL_CABIN   = $26       ; the plane's walls and seats, and its slot markers (the ball can only be the playfield's colour)
 MK_LX       = 12        ; x of the left slot markers (missile 1) and of the right ones (the ball): a tile inside the walls
 MK_RX       = 140

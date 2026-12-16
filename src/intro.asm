@@ -1,5 +1,5 @@
 ; ==============================================================================
-; The title screen: TEMPLE OF DOOM, the player in the middle with a ring of eight item slots around him,
+; The title screen: TEMPLE OF FATE, the player in the middle with a ring of eight item slots around him,
 ; (c) line, and a tune on both voices. Lives in bank 1 (called with FAR), reuses the text screens' 48 pixel
 ; trick for the lines of text. It uses no RAM of its own: iter = position in the tune, dropR = frame in the
 ; note, frame = frames shown (the game sets all of them again before it uses them).

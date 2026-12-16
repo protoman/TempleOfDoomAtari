@@ -53,6 +53,8 @@ noKey       ds 1        ; 1: no SaveKey in the right port. Passwords instead of 
 talk        ds 1        ; the id of the person he just touched, until the frame boundary handles it (Overscan)
 mk          ds 5        ; the plane: its 4 slot rows, index 1-4 (0 stays 0 = no marker). Bit 1 = left marker closed, bit 2 = right
 gst         ds 1        ; the plane: the guard's move. Bits 0-3 frames left, bits 4-5 direction (right, left, up, down)
+mazeSeq     = mk+1      ; the maze: the four ways out, 2 bits each, first one lowest (0 up, 1 down, 2 left, 3 right)
+mazeStep    = mk+2      ; and how many of them have been taken
 npcWho      ds 1        ; the nightclub: which patron (0-3) is the right one; bit 7 = the bartender has pointed him out
 shx         ds 1        ; the shot (missile 0): x of its left edge
 shy         ds 1        ; its top line (it is 2 lines tall), 0..159

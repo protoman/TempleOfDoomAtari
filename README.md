@@ -1,4 +1,4 @@
-# Temple of Doom 2600
+# Temple of Fate 2600
 
 Sequel idea to *Raiders of the Lost Ark* for the Atari 2600: item based puzzles, one controller.
 32K ROM, F4 bankswitching (8 banks, only bank 0 used so far), NTSC.

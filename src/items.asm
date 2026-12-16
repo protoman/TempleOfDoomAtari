@@ -775,3 +775,116 @@ PlaneStep subroutine
 
 SeatTab:                    ; by tile column: the seat rows are open between the seats
     .byte 0, 0, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1
+
+; ==============================================================================
+; The maze (room 3): a clearing with four ways out. They have to be taken in the order of mazeSeq, drawn when the room
+; is entered. A right one beeps and leads to the next clearing, a wrong one buzzes and leads back to the first.
+; ==============================================================================
+MAZE_X      = 77
+MAZE_Y      = 72
+
+MazeInit subroutine
+    lda frame
+    eor INTIM
+    sta tmp
+    asl
+    asl
+    clc
+    adc tmp                 ; times 5, and on: spreads the few bits of the moment over all eight
+    adc #$35
+    eor frame
+    sta mazeSeq
+    lda #0
+    sta mk
+    sta mazeStep
+    jmp MazeFirst
+MazeCentre subroutine       ; after the beep or the buzz. Right: he comes in on the side opposite to the way he left by
+    lda npcWho
+    and #NPC_RIGHT
+    beq MazeFirst
+    lda py                  ; in the middle of that side
+    cmp #3
+    bcc .fromBelow
+    cmp #142
+    bcs .fromAbove
+    ldx #12
+    lda px
+    cmp #6
+    bcs .side
+    ldx #140
+.side
+    lda #72
+    bne .set
+.fromBelow
+    lda #134
+    bne .end
+.fromAbove
+    lda #8
+.end
+    ldx #MAZE_X
+.set
+    stx px
+    sta py
+    jmp MazePut
+MazeFirst subroutine        ; the first clearing: in the middle
+    lda #MAZE_X
+    sta px
+    lda #MAZE_Y
+    sta py
+MazePut subroutine
+    lda px
+    sta opx
+    lda py
+    sta opy
+    lda #0
+    sta npcWho
+    sta blocked
+    sta probe
+    sta shn
+    sta CXCLR
+    rts
+
+MazeStep subroutine
+    ldx #0                  ; which way out, if any
+    lda py
+    cmp #3
+    bcc .out
+    inx
+    cmp #142
+    bcs .out
+    inx
+    lda px
+    cmp #6
+    bcc .out
+    inx
+    cmp #149
+    bcs .out
+    rts
+.out
+    stx tmp
+    lda mazeSeq
+    ldy mazeStep
+    beq .have
+.shift
+    lsr
+    lsr
+    dey
+    bne .shift
+.have
+    and #3
+    cmp tmp
+    bne .wrong
+    inc mazeStep
+    lda #SFX_OK
+    jsr PlaySfx2
+    lda #NPC_RIGHT
+    sta npcWho              ; the game waits for the beep to end (NpcFinish follows)
+    rts
+.wrong
+    lda #0
+    sta mazeStep
+    lda #SFX_WRONG
+    jsr PlaySfx2
+    lda #NPC_WRONG
+    sta npcWho
+    rts
