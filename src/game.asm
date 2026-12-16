@@ -513,9 +513,9 @@ NpcTalk subroutine          ; `talk` = the id of what was touched, and its slot 
     sta npcWho
     rts
 .bartender                  ; ---- "THIS IS THE SELLER", and the seller changes colour
-    lda #MSG_SELLER
+    lda #DLG_SELLER
     sta msg
-    FAR 1, MessageWaitFire
+    FAR DIALOG_BANK, DialogShow
     lda #0
     sta AUDV0
     lda npcWho

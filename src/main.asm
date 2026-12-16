@@ -93,6 +93,8 @@ SFX_NO      = 4
 SFX_DROP    = 5
 SFX_WRONG   = 6
 
+DIALOG_BANK = 5         ; dialog text and its display (dialog.asm)
+    include "../gen/dialogid.inc"
 DISPLAY_BANK = 6        ; the room kernel and the wall maps (display.asm)
 HOMESPOT    = $FFF4     ; reading it selects bank 0
 FARCALL     = $FFE6     ; X = bank, farVec = routine (ends with RTS), see STUB
@@ -153,7 +155,12 @@ farVec      = nIptr     ; dead outside the picture and the vblank
     STUB 3
     BANK 4
     STUB 4
-    BANK 5
+    BANK 5                  ; the dialogs
+    include "dialog.asm"
+    echo "bank 5 ends at", .
+    IF . > $FFE0
+        ERR "bank 5 is full"
+    ENDIF
     STUB 5
     BANK 6                  ; the room display and the wall maps
     include "display.asm"

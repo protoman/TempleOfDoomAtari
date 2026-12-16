@@ -1,0 +1,6 @@
+# The dialogs (bank 5). [name] or [name $colour], then 1 to 3 lines of at most 12 characters.
+# A..Z 0..9 ( ) - ! ? . , ' and space. The code shows one with msg = DLG_NAME. A line used twice is stored once.
+
+[seller]
+THIS IS THE
+SELLER

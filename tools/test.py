@@ -696,7 +696,7 @@ buzz = 0
 shown = None
 for i in range(120):
     g.e.frame()
-    if g.var("msg") == 4:
+    if g.var("msg") == 3:
         shown = i
         break
     buzz += g.e.audio.get(0x19, 0) > 0 or g.e.audio.get(0x15, 0) == 1
@@ -710,7 +710,7 @@ check("... fire goes back to the title screen (the game is not running)", g.var(
 g = club(1)
 g.go(x=76, y=10, first="x")
 g.go(x=126, y=10, first="x")
-check("bartender: THIS IS THE SELLER", until_msg(g, 3), g.var("msg"))
+check("bartender: THIS IS THE SELLER", until_msg(g, 1), g.var("msg"))
 dismiss(g)
 lit = [s_ for s_ in range(1, 6) if g.var("fid", s_) & 0x40]
 check("... the seller is marked (colour changes), nobody else", [g.var("fid", s_) & 15 for s_ in lit] == [8] and g.var("npcWho") == 0x81, (lit, g.var("npcWho")))
@@ -726,7 +726,7 @@ g.go(x=100, y=10, first="x")
 g.e.run(4)
 check("... it is armed again as soon as nothing touches him (like a dropped item)", (g.var("fid", 1) & 0x80) == 0, hex(g.var("fid", 1)))
 g.go(x=126, y=10, first="x")
-check("... touching him again talks again", until_msg(g, 3), g.var("msg"))
+check("... touching him again talks again", until_msg(g, 1), g.var("msg"))
 dismiss(g)
 # the right person: the beep, and the plane
 at(g, *SELLER_XY[1])

@@ -1,0 +1,190 @@
+; ==============================================================================
+; The dialogs (bank 5): the text of art/dialogs.txt and what draws it. A bank only reads its own ROM, so the draw
+; routines are a copy of the ones in text.asm (bank 1: title, password, GAME SAVED), with a D in front.
+;   msg = DLG_something, FAR DIALOG_BANK, DialogShow     shows it until fire is pressed and let go
+; ==============================================================================
+
+DialogShow subroutine  ; message `msg` until fire is pressed (after 20 frames) and let go again; the sound keeps going
+    lda #0
+    sta dropR
+.frame
+    jsr DMessageTop
+    jsr DMessageRest
+    jsr DMsgSfx
+    inc dropR
+    lda dropR
+    cmp #20
+    bcc .frame
+    bit INPT4
+    bmi .frame
+.release
+    jsr DMessageTop
+    jsr DMessageRest
+    jsr DMsgSfx
+    bit INPT4
+    bpl .release
+    rts
+
+DMsgSfx subroutine           ; SfxTick of bank 0: the effect's frames count down, then the voice is turned off
+    lda sfxT
+    beq .off
+    dec sfxT
+    rts
+.off
+    lda #0
+    sta AUDV0
+    rts
+
+DMessageTop subroutine       ; the first part of a 262 line frame of message `msg`: sync, vblank, picture on
+    lda #2
+    sta VBLANK
+    sta VSYNC
+    sta WSYNC
+    sta WSYNC
+    sta WSYNC
+    lda #0
+    sta VSYNC
+    lda #T_VBLANK
+    sta TIM64T
+    lda #0
+    sta GRP0
+    sta GRP1
+    sta ENAM0
+    sta ENAM1
+    sta ENABL
+    sta REFP0
+    sta PF0
+    sta PF1
+    sta PF2
+    sta CTRLPF
+    sta COLUBK
+    sta VDELP0
+    sta VDELP1
+.vblank
+    lda INTIM
+    bne .vblank
+    sta WSYNC
+    lda #0
+    sta VBLANK              ; picture on
+    lda #227                ; expires mid-line, around line 190
+    sta TIM64T
+    ldx msg
+    lda DlgCol,x
+    jmp DTextColor
+
+DMessageRest subroutine      ; ... and the rest: the timer says when the text starts, then the text, then the overscan
+    ldx msg
+    lda DlgWait,x           ; ... and then the timer says when the text starts (never later than the step ends)
+.top
+    cmp INTIM
+    bcc .top
+    sta WSYNC
+    jsr DSetupText
+    ldx msg
+    lda DlgL1,x
+    jsr DDrawLine
+    ldx #7
+    jsr DBlank
+    ldx msg
+    lda DlgL2,x
+    jsr DDrawLine
+    ldx #7
+    jsr DBlank
+    ldx msg
+    lda DlgL3,x
+    jsr DDrawLine
+.wait
+    lda INTIM
+    bne .wait
+    sta WSYNC
+    sta WSYNC               ; first line below the picture
+    lda #2
+    sta VBLANK
+    lda #T_OVER
+    sta TIM64T
+.over
+    lda INTIM
+    bne .over
+    sta WSYNC
+    rts
+
+DDrawLine subroutine         ; A = string id, 0 = none
+    beq .none
+    tax
+    lda DlgLo,x
+    ldy DlgHi,x
+    TEXTPTRS
+    jmp DDraw2x
+.none
+    rts
+
+; P0 at 55, P1 at 63, three close copies each, vertical delay (3 lines)
+DSetupText subroutine
+    lda #3
+    sta NUSIZ0
+    sta NUSIZ1
+    sta VDELP0
+    sta VDELP1
+    lda #55
+    ldx #0
+    jsr DTxPosObj
+    lda #63
+    ldx #1
+    jsr DTxPosObj
+    sta WSYNC
+    sta HMOVE
+    sta WSYNC
+    sta HMCLR
+    rts
+
+    align 32                ; the loop must not cross a page
+DTxPosObj subroutine         ; the same as PosObj in bank 0
+    sec
+    sbc #POSADJ
+    sta WSYNC
+    sec
+.div
+    sbc #15
+    bcs .div
+    eor #7
+    asl
+    asl
+    asl
+    asl
+    sta HMP0,x
+    sta RESP0,x
+    rts
+
+DDraw2x subroutine
+    sta WSYNC
+    TEXTLINE 4
+    TEXTLINE 4
+    TEXTLINE 3
+    TEXTLINE 3
+    TEXTLINE 2
+    TEXTLINE 2
+    TEXTLINE 1
+    TEXTLINE 1
+    TEXTLINE 0
+    TEXTLINE 0
+    lda #0
+    sta WSYNC
+    sta GRP0
+    sta GRP1
+    sta GRP0
+    sta GRP1
+    rts
+
+DTextColor subroutine
+    sta COLUP0
+    sta COLUP1
+    rts
+
+DBlank subroutine            ; X lines of nothing
+.l
+    sta WSYNC
+    dex
+    bne .l
+    rts
+
+    include "../gen/dialog.inc"

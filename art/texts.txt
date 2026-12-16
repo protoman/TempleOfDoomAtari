@@ -6,7 +6,5 @@ TxTitle1 = TEMPLE OF
 TxTitle2 = FATE
 TxCopy1 = (C) IURI
 TxCopy2 = FIEDORUK
-TxThisIs = THIS IS THE
-TxSeller = SELLER
 TxGameOver = GAME OVER
 TxPressFire = PRESS FIRE

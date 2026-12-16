@@ -5,7 +5,7 @@ SRC = $(wildcard src/*.asm src/*.inc)
 
 all: $(ROM)
 
-gen/stamp: tools/gen.py art/rooms.txt art/sprites.txt art/texts.txt art/river.txt
+gen/stamp: tools/gen.py art/rooms.txt art/sprites.txt art/texts.txt art/dialogs.txt art/river.txt
 	$(PY) tools/gen.py art gen
 	@touch $@
 
