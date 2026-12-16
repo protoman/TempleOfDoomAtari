@@ -24,7 +24,7 @@ SK_BASE     = $7E00
 SK_HDR      = SK_BASE
 SK_INV      = SK_BASE+8
 SK_ITEMS    = SK_BASE+16
-SK_VER      = 2        ; 2: the revolver replaced the gem (item 4): a save of version 1 is not read
+SK_VER      = 3        ; 3: the rooms changed (nightclub first, the old room is the plane): an older save is not read
 N_ITEMS     = 4
 ROOM_INV    = $FE
 ROOM_GONE   = $FF
@@ -352,8 +352,9 @@ SaveGame subroutine         ; the checkpoint: GAME SAVED for a second and a half
     jmp MessageFrames
 
 NewResetRam subroutine      ; the RAM side of a new game (bank 0 then writes the items with PutEntry)
-    lda #0
+    lda #START_ROOM         ; the nightclub (the tests of the plane start in the plane)
     sta room
+    lda #0
     sta gate
     sta torch
     sta nInv

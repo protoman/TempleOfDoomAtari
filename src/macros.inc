@@ -33,7 +33,8 @@
         lda fx,x
         sta nCurX
         lda fid,x
-        and #$0F                ; glyph of that item id
+        and #$4F                ; glyph of that item id (the glyph ignores bit 6, LIT: it only changes the colour)
+        sta nId
         asl
         asl
         asl

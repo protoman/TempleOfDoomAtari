@@ -27,12 +27,12 @@ RowStart                    ; ---- line 0: new row
     sta WSYNC
     sta GRP0
     stx GRP1
-    ldx row
+    ldx rowG                ; the row in the tables of this room (and gate state): row + the variant's base
     lda RoomPF0,x
     sta PF0
     lda RoomPF1,x
     sta PF1
-    lda rowPF2,x
+    lda RoomPF2,x
     sta PF2
     SHOTLINE                ; line 0 (after the playfield: it is the most urgent thing in the line)
     iny
@@ -52,6 +52,7 @@ Line3
     stx GRP1
     SHOTLINE
     inc row
+    inc rowG
     lda row8
     clc
     adc #8
@@ -74,6 +75,8 @@ Line3
     sta iptr+1
     lda nCurX
     sta curX
+    lda nId
+    sta curId
     lda row
     cmp #20
     beq .hud
@@ -216,6 +219,9 @@ ItemPath                    ; lines 1 and 2 of a row with an item; A, X, Y as at
     sta GRP0
     lda (iptr),y
     sta GRP1
+    ldx curId               ; the colour of this object, in time for sprites from x = 30 on
+    lda IdColor,x
+    sta COLUP1
     SHOTLINE
     PREFETCH
     jmp Line3

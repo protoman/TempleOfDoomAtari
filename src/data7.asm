@@ -4,43 +4,25 @@
 ; code in another bank can not call into here).
 ; What the kernel itself reads every frame (PF0/PF1 of the room, sprites) has to sit in bank 0.
 ; ==============================================================================
-    include "../gen/rooms.inc"
-
 ; items by id: 1 key, 2 whip, 3 torch, 4 revolver. The start of a new game, as the entries in the key:
 ; id | uses << 4 (7 = no limit), room, screen x - BIAS, row
 ItemDefaults:
-    .byte ID_KEY   | 1<<4, 0, 100-BIAS, 14
-    .byte ID_WHIP  | 7<<4, 0,  32-BIAS, 11
-    .byte ID_TORCH | 3<<4, 0, 120-BIAS,  6
-    .byte ID_REVOLVER | 7<<4, 0, 130-BIAS, 3
+    .byte ID_KEY   | 1<<4, ROOM_PLANE, 100-BIAS, 14
+    .byte ID_WHIP  | 7<<4, ROOM_PLANE,  32-BIAS, 11
+    .byte ID_TORCH | 3<<4, ROOM_PLANE, 120-BIAS,  6
+    .byte ID_REVOLVER | 7<<4, ROOM_PLANE, 130-BIAS, 3
 
 ; fixed objects of the rooms: room, id, screen x - BIAS, row. $FF ends the list.
 StaticObjs:
-    .byte 0, ID_CHECK, 130-BIAS, 17
+    .byte ROOM_PLANE, ID_CHECK, 130-BIAS, 17
+    ; the nightclub: the bartender behind the counter, a patron beside each of the four tables (on the side towards the
+    ; middle: the colour of an object is set on the line before it is drawn, which is too late for x below ~30)
+    .byte ROOM_NIGHTCLUB, ID_BARTENDER,  128-BIAS,  3       ; rows 3-4: at the far end of the corridor behind the counter
+    .byte ROOM_NIGHTCLUB, ID_PATRON,      34-BIAS,  7       ; two rows each, no two people on the same rows
+    .byte ROOM_NIGHTCLUB, ID_PATRON+1,   118-BIAS,  9
+    .byte ROOM_NIGHTCLUB, ID_PATRON+2,    34-BIAS, 12
+    .byte ROOM_NIGHTCLUB, ID_PATRON+3,   118-BIAS, 14
     .byte $FF
-
-LoadWalls subroutine        ; the room's PF2 into RAM, with the gate open if it is
-    ldx #19
-.pf
-    lda RoomPF2,x
-    sta rowPF2,x
-    dex
-    bpl .pf
-    lda gate
-    beq .rts
-    jmp OpenGate
-.rts
-    rts
-
-OpenGate subroutine         ; the gate rows of rowPF2 as they are with the gate open
-    ldx #GATE_ROWS-1
-.gate
-    ldy GateRows,x
-    lda GateOpenPF2,x
-    sta rowPF2,y
-    dex
-    bpl .gate
-    rts
 
 CopyDefault subroutine      ; the new-game entry of item `iter` (1..) -> SkBuf[0..3]
     lda iter

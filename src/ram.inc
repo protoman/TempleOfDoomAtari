@@ -10,6 +10,8 @@ nIptr       ds 2        ; the same for the next row, copied in on the last line 
 icon        ds MAX_INV*2 ; pointers to the HUD icons (lo, hi); hi is set again every frame
 curX        ds 1        ; x of the item in this row, 0 = none (already minus BIAS, see kernel.asm)
 nCurX       ds 1
+nId         ds 1        ; item id of the next row's object (its colour), copied to curId on the last line of a row
+curId       ds 1
 row         ds 1        ; room row 0..19 being drawn
 row8        ds 1        ; row * 8
 hrow        ds 1        ; HUD glyph line
@@ -17,7 +19,7 @@ tmp         ds 1
 tmp2        ds 1
 mptr        = tmp       ; the shot's pattern pointer (tmp, tmp2): set last in the vblank, used by the room lines only
 rowItem     ds 21       ; per room row: floor slot drawn there, 0 = none (+1 spare)
-rowPF2      ds 20       ; per room row: PF2, in RAM because the gate opens
+rowG        ds 1        ; row + base of this room's tables (see VariantBase): what the kernel indexes the playfield with
 ulX         ds 1        ; HUD cursor (the ball) x under the selected slot, 0 = none
 ulCol       ds 1
 
@@ -40,13 +42,15 @@ nInv        ds 1
 inv         ds MAX_INV  ; carried items, 0 = empty. Bits 0-3 id, 4-6 uses left (7 = no limit)
 room        ds 1
 ; floor objects of the room you are in, slots 1-5 (slot 0 is never used: it reads as "no item")
-fid         ds 6        ; as inv, bit 7: just dropped, not pickable until you step off it. 0 = free
-fx          ds 6        ; screen x minus BIAS, so that 0 can mean "no item"
+fid         ds 8        ; as inv, bit 7: just dropped, not pickable until you step off it. 0 = free. Slots 6-7: the lower halves
+fx          ds 8        ; screen x minus BIAS, so that 0 can mean "no item".   of people (BuildRows fills them)
 fr0         ds 5        ; room row, slots 1-5
 fr          = fr0-1     ; (slot 0 has none: it never draws)
 gate        ds 1
 torch       ds 1
 won         ds 1
+talk        ds 1        ; the id of the person he just touched, until the frame boundary handles it (Overscan)
+npcWho      ds 1        ; the nightclub: which patron (0-3) is the right one; bit 7 = the bartender has pointed him out
 shx         ds 1        ; the shot (missile 0): x of its left edge
 shy         ds 1        ; its top line (it is 2 lines tall), 0..159
 shd         ds 1        ; direction bits (BTN_*), bit 0 = boomerang, bit 1 = on its way back

@@ -50,6 +50,8 @@ tPtr    = pptr          ; six pointers, 12 bytes: pptr, iptr, nIptr, icon 0-5
 
 ; ---- messages. X = message id. Up to three lines, 2x high, centred.
 MSG_NOKEY   = 1
+MSG_SELLER  = 3         ; (2 = GAME SAVED)
+MSG_OVER    = 4
 MSG_SAVED   = 2
 
 ; Show message `msg` for Y frames (0 = until RESET is pressed). The loop is here so that the
@@ -70,6 +72,37 @@ MessageFrames subroutine    ; the frame count is in RAM, not pushed: this is on 
     dec dropR
     bne .frame
 .done
+    rts
+
+MessageWaitFire subroutine  ; message `msg` until fire is pressed (after 20 frames) and let go again; the sound keeps going
+    lda #0
+    sta dropR
+.frame
+    jsr MessageTop
+    jsr MessageRest
+    jsr MsgSfx
+    inc dropR
+    lda dropR
+    cmp #20
+    bcc .frame
+    bit INPT4
+    bmi .frame
+.release
+    jsr MessageTop
+    jsr MessageRest
+    jsr MsgSfx
+    bit INPT4
+    bpl .release
+    rts
+
+MsgSfx subroutine           ; SfxTick of bank 0: the effect's frames count down, then the voice is turned off
+    lda sfxT
+    beq .off
+    dec sfxT
+    rts
+.off
+    lda #0
+    sta AUDV0
     rts
 
 MessageTop subroutine       ; the first part of a 262 line frame of message `msg`: sync, vblank, picture on
@@ -226,14 +259,14 @@ Blank subroutine            ; X lines of nothing
 
     include "../gen/text.inc"
 
-TxLo:   .byte 0, <TxSaveKey, <TxRequired, <TxThisGame, <TxSaved, <TxTitle1, <TxTitle2, <TxCopy1, <TxCopy2
-TxHi:   .byte 0, >TxSaveKey, >TxRequired, >TxThisGame, >TxSaved, >TxTitle1, >TxTitle2, >TxCopy1, >TxCopy2
+TxLo:   .byte 0, <TxSaveKey, <TxRequired, <TxThisGame, <TxSaved, <TxTitle1, <TxTitle2, <TxCopy1, <TxCopy2, <TxThisIs, <TxSeller, <TxGameOver, <TxPressFire
+TxHi:   .byte 0, >TxSaveKey, >TxRequired, >TxThisGame, >TxSaved, >TxTitle1, >TxTitle2, >TxCopy1, >TxCopy2, >TxThisIs, >TxSeller, >TxGameOver, >TxPressFire
 
-;              (none) NOKEY SAVED
+;              (none) NOKEY SAVED SELLER OVER
 ; INTIM value at which the text starts: 227 - lines*76/64, so the text sits where Blank put it
-MsgWait: .byte 0,     179,   143
-MsgTop: .byte 0,      40,    70
-MsgCol: .byte 0,      $0E,   $C8
-MsgL1:  .byte 0,      1,     4
-MsgL2:  .byte 0,      2,     0
-MsgL3:  .byte 0,      3,     0
+MsgWait: .byte 0,     179,   143,   132,    132
+MsgTop: .byte 0,      40,    70,    80,     80
+MsgCol: .byte 0,      $0E,   $C8,   $1E,    $46
+MsgL1:  .byte 0,      1,     4,     9,      11
+MsgL2:  .byte 0,      2,     0,     10,     12
+MsgL3:  .byte 0,      3,     0,     0,      0

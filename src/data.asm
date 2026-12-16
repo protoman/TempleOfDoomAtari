@@ -21,10 +21,18 @@ ColBG:
     .byte $00, $F2
 
 SfxC:
-    .byte 4, 12, 8, 12, 6, 12
+    .byte 4, 12, 8, 12, 6, 12, 1
 SfxF:
-    .byte 10, 24, 6, 5, 31, 20
+    .byte 10, 24, 6, 5, 31, 20, 27
 SfxLen:
-    .byte 6, 3, 10, 24, 8, 5
+    .byte 6, 3, 10, 24, 8, 5, 45
+
+; colour of a floor object by id (index = id, plus $40 when LIT): items and the save point gold, all the people the
+; same blue, so the one the bartender points out (gold) is the only one that stands out
+IdColor:
+    .byte 0, COL_ITEM, COL_ITEM, COL_ITEM, COL_ITEM, COL_ITEM
+    .byte $8E, $8E, $8E, $8E, $8E, $8E, 0, 0, 0, 0
+    ds $30, 0
+    ds 16, COL_ITEM
 
     include "../gen/sprites.inc"

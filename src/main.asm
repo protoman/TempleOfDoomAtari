@@ -68,6 +68,14 @@ ID_WHIP     = 2
 ID_TORCH    = 3
 ID_REVOLVER = 4
 ID_CHECK    = 5         ; the checkpoint: a fixed floor object, never in the inventory
+ID_BARTENDER = 6        ; the people of the nightclub: fixed objects, 14 lines tall. The id is the upper half; the lower
+ID_PATRON   = 7         ; half (id 11, the same for everybody) is drawn on the row below by a spare slot (6, or 7 when LIT)
+ID_LOWER    = 11
+NPC_WRONG   = $40       ; in npcWho: the buzz is playing, GAME OVER follows
+NPC_RIGHT   = $20       ; in npcWho: the beep is playing, the plane follows
+NPC_PENDING = $60
+LIT         = $40       ; or-ed into a floor object's byte: the patron the bartender has pointed out (another colour)
+SLOT_LOW    = 6         ; the spare slots of the lower halves (never scanned for pickup: x is always 0)
 
 ; ---- sound effects
 SFX_PICK    = 0
@@ -76,6 +84,7 @@ SFX_USE     = 2
 SFX_OK      = 3
 SFX_NO      = 4
 SFX_DROP    = 5
+SFX_WRONG   = 6
 
 HOMESPOT    = $FFF4     ; reading it selects bank 0
 FARCALL     = $FFE6     ; X = bank, farVec = routine (ends with RTS), see STUB
@@ -121,7 +130,12 @@ farVec      = nIptr     ; dead outside the picture and the vblank
         ERR "bank 1 is full"
     ENDIF
     STUB 1
-    BANK 2
+    BANK 2                  ; the inventory and the weapons. Called with FAR.
+    include "items.asm"
+    echo "bank 2 ends at", .
+    IF . > $FFE0
+        ERR "bank 2 is full"
+    ENDIF
     STUB 2
     BANK 3
     STUB 3

@@ -7,6 +7,8 @@ from emu import Emu
 failed = []
 SK = 0x7E00                 # SaveKey layout, see src/savekey.asm
 ROOT = Path(__file__).resolve().parent.parent
+PLANE = ROOT / "bin/temple_plane.bin"     # the same game, starting in the plane (the nightclub is the real start)
+NIGHT = ROOT / "bin/temple.bin"
 
 
 def check(name, ok, info=""):
@@ -17,6 +19,7 @@ def check(name, ok, info=""):
 
 class Game:
     def __init__(self, keymem=None, **kw):
+        kw.setdefault("rom", PLANE)
         self.e = Emu(**kw)
         if keymem is not None:
             self.e.key.mem = keymem      # a console that was switched off and on: the key keeps its data
@@ -98,8 +101,8 @@ e = g.e
 lines = [f[0] for f in e.frames[-3:]]
 check("262 lines per frame", lines == [262, 262, 262], lines)
 check("192 picture lines", len(e.frames[-1][1]) == 192)
-check("a blank key gets a new game written", g.mem(0, 2) == [ord("T"), ord("D")] and g.mem(2) == [2], g.mem(0, 8))
-check("the world items are in the key", g.entry(1) == [0x11, 0, 100 - 24, 14] and g.entry(3) == [0x33, 0, 120 - 24, 6], (g.entry(1), g.entry(3)))
+check("a blank key gets a new game written", g.mem(0, 2) == [ord("T"), ord("D")] and g.mem(2) == [3], g.mem(0, 8))
+check("the world items are in the key", g.entry(1) == [0x11, 1, 100 - 24, 14] and g.entry(3) == [0x33, 1, 120 - 24, 6], (g.entry(1), g.entry(3)))
 check("starts at the saved position", (g.var("px"), g.var("py")) == (76, 128))
 check("all five floor objects are in RAM", set(g.floor()) == {1, 2, 3, 4, 5}, g.floor())
 check("starts with an empty inventory", g.var("nInv") == 0)
@@ -184,9 +187,13 @@ while g.var("sel") != 0:
     e.frame()
     e.frame()
 g.go(x=80, y=24, first="y")
-pf2 = g.var("rowPF2", 0)
+def gate_walls(e):
+    pic = e.frame()[1]
+    return sum(1 for y in range(0, 24) for x in range(70, 90) if pic[y][x] in (0x04, 0x2A))   # wall colours (dark / lit room)
+before = gate_walls(g.e)
 g.tap()
-check("key opens the gate", g.var("gate") == 1 and g.var("rowPF2", 0) != pf2, f"gate={g.var('gate')} pf2 {pf2:02x}->{g.var('rowPF2', 0):02x}")
+after = gate_walls(g.e)
+check("key opens the gate", g.var("gate") == 1 and before > 100 and after == 0, f"gate={g.var('gate')} wall pixels {before}->{after}")
 check("key is used up (its single use)", g.ids() == [2], g.inv())
 check("selection stays in range", g.var("sel") < g.var("nInv"), g.var("sel"))
 
@@ -215,12 +222,12 @@ g = Game()
 e = g.e
 g.go(x=100, y=100, first="x")           # take the key
 g.go(y=128)
-check("nothing is saved before the checkpoint", g.mem(8) == [0] and g.entry(1)[1] == 0, (g.mem(8), g.entry(1)))
+check("nothing is saved before the checkpoint", g.mem(8) == [0] and g.entry(1)[1] == 1, (g.mem(8), g.entry(1)))
 g.go(x=130)                             # walk into the checkpoint
 e.run(100)                              # the GAME SAVED screen
-check("the checkpoint saves the room and position", g.mem(3) == [0] and g.mem(4, 2) == [g.var("px") if False else g.mem(4)[0], 128], g.mem(0, 8))
+check("the checkpoint saves the room and position", g.mem(3) == [1] and g.mem(4, 2) == [g.var("px") if False else g.mem(4)[0], 128], g.mem(0, 8))
 check("... the inventory", g.mem(8, 4) == [0x11, 0, 0, 0], g.mem(8, 4))
-check("... and the items: carried one is marked so", g.entry(1) == [0x11, 0xFE, 0, 0] and g.entry(2)[1] == 0, (g.entry(1), g.entry(2)))
+check("... and the items: carried one is marked so", g.entry(1) == [0x11, 0xFE, 0, 0] and g.entry(2)[1] == 1, (g.entry(1), g.entry(2)))
 saved_px = g.mem(4)[0]
 check("the checkpoint is not hit again while you stand on it", g.var("fid", g.floor()[5]) & 0x80)
 saves = [f for f in e.frames[-3:]]
@@ -248,12 +255,12 @@ g.go(x=130)
 e.run(100)
 g.reset()
 check("flags are saved: gate and torch", g.var("gate") == 1 and g.var("torch") == 1)
-check("... and the open gate is in the walls", g.var("rowPF2", 0) != 0xFF)
+check("... and the open gate is in the walls", gate_walls(g.e) == 0, gate_walls(g.e))
 
 # SELECT + RESET = new game
 g.reset("select")
 check("SELECT + RESET starts over", g.var("nInv") == 0 and g.var("gate") == 0 and (g.var("px"), g.var("py")) == (76, 128))
-check("... and the key is back on the floor", g.entry(1) == [0x11, 0, 100 - 24, 14], g.entry(1))
+check("... and the key is back on the floor", g.entry(1) == [0x11, 1, 100 - 24, 14], g.entry(1))
 
 # ---------------------------------------------------------------- used up items are remembered
 g = Game()
@@ -586,7 +593,7 @@ check("facing left the whip goes left", min(p[0] for p in path) < path[0][0] - 2
 g = Game()
 g.e.key.mem[SK + 2] = 1
 g2 = Game(keymem=g.e.key.mem)
-check("an old save is replaced by a new game with the revolver", 4 in g2.floor() and g2.mem(2) == [2], (g2.floor(), g2.mem(0, 4)))
+check("an old save is replaced by a new game with the revolver", 4 in g2.floor() and g2.mem(2) == [3], (g2.floor(), g2.mem(0, 4)))
 
 # ---- the title screen
 e = Emu()
@@ -643,6 +650,121 @@ band = lambda y0, y1, x0, x1: sum(1 for y in range(y0, y1) for x in range(x0, x1
 slots = {"N": (58, 70, 72, 88), "NE": (70, 80, 88, 106), "NW": (70, 80, 56, 72), "E": (103, 112, 96, 112),
          "W": (93, 102, 50, 64), "SE": (125, 135, 88, 106), "SW": (125, 135, 56, 72), "S": (137, 147, 72, 88)}
 check("ring: all eight slots draw their item", all(band(*r) > 0 for r in slots.values()), {k: band(*r) for k, r in slots.items()})
+
+# ---- the nightclub: the bartender, four patrons, one of them is the right one
+def club(who):
+    g = Game(rom=NIGHT)
+    g.poke("npcWho", who)
+    return g
+def at(g, x, y):
+    """Put the player there (the walls are not in the way of these spots)."""
+    for n in ("px", "opx"):
+        g.poke(n, x)
+    for n in ("py", "opy"):
+        g.poke(n, y)
+def until_msg(g, want, limit=60):
+    for _ in range(limit):
+        if g.var("msg") == want:
+            return True
+        g.e.frame()
+    return False
+def dismiss(g):
+    g.e.run(25)
+    g.e.frame("fire")
+    g.e.frame()
+    g.e.run(3)
+SELLER_XY = {0: (38, 40), 1: (116, 60), 2: (38, 84), 3: (116, 100)}   # a spot touching each patron, and nobody else
+g = club(2)
+check("nightclub: the game starts here, with the bartender and four patrons", g.var("room") == 0 and sorted(g.floor()) == [6, 7, 8, 9, 10] and g.var("npcWho") < 4, (g.var("room"), g.floor()))
+pic = g.e.frame()[1]
+check("nightclub: every frame is 262 lines", all(f[0] == 262 for f in g.e.frames[-5:]))
+blue = {p for row in pic for p in row} 
+check("nightclub: all the people are the same colour", 0x8E in blue and sum(row.count(0x8E) for row in pic) > 150, None)
+# the counter: the only way in is the gap in the middle, and the bartender is at the far end behind it
+g = club(1)
+g.go(x=60, y=40, first="y")
+check("counter: the wall of the counter stops him from the front", g.var("py") > 40 - 1 and g.var("py") >= 17, g.var("py"))
+g = club(1)
+g.go(x=76, y=10, first="x")
+check("counter: through the gap and up behind it", g.var("py") == 10 and g.var("msg") == 0, (g.var("px"), g.var("py")))
+g.go(x=100, y=10, first="x")
+check("counter: and along behind it", g.var("px") == 100, g.var("px"))
+# wrong person: patron 0 when the seller is patron 2
+g = club(2)
+at(g, *SELLER_XY[0])
+buzz = 0
+shown = None
+for i in range(120):
+    g.e.frame()
+    if g.var("msg") == 4:
+        shown = i
+        break
+    buzz += g.e.audio.get(0x19, 0) > 0 or g.e.audio.get(0x15, 0) == 1
+check("wrong patron: the buzz plays to its end first (45 frames), then GAME OVER", shown is not None and shown >= 44 and buzz >= 40, (shown, buzz))
+g.e.run(25)
+g.e.frame("fire")
+g.e.frame()
+g.e.run(4)
+check("... fire goes back to the title screen (the game is not running)", g.var("px") == 0 and g.var("room") == 0, (g.var("px"), g.var("room")))
+# the bartender first: THIS IS THE SELLER, and the seller changes colour
+g = club(1)
+g.go(x=76, y=10, first="x")
+g.go(x=126, y=10, first="x")
+check("bartender: THIS IS THE SELLER", until_msg(g, 3), g.var("msg"))
+dismiss(g)
+lit = [s_ for s_ in range(1, 6) if g.var("fid", s_) & 0x40]
+check("... the seller is marked (colour changes), nobody else", [g.var("fid", s_) & 15 for s_ in lit] == [8] and g.var("npcWho") == 0x81, (lit, g.var("npcWho")))
+pic = g.e.frame()[1]
+patron = {p for row in pic[76:92] for p in row[118:126]}
+others = {p for row in pic[58:70] for p in row[34:42]}
+bart = {p for row in pic[28:38] for p in row[128:136]}
+check("... in gold (head and feet), the others, the bartender included, keep the blue", 0x1E in patron and 0x8E not in patron and 0x8E in others and 0x1E not in others and 0x8E in bart and 0x1E not in bart, (sorted(patron), sorted(others), sorted(bart)))
+g.poke("msg", 0)
+g.e.run(40)
+check("... the dialog does not come back while he still touches the bartender", g.var("msg") == 0, g.var("msg"))
+g.go(x=100, y=10, first="x")
+g.e.run(4)
+check("... it is armed again as soon as nothing touches him (like a dropped item)", (g.var("fid", 1) & 0x80) == 0, hex(g.var("fid", 1)))
+g.go(x=126, y=10, first="x")
+check("... touching him again talks again", until_msg(g, 3), g.var("msg"))
+dismiss(g)
+# the right person: the beep, and the plane
+at(g, *SELLER_XY[1])
+g.e.run(10)
+check("right patron: the beep is still playing and the room has not changed", g.var("room") == 0 and g.var("sfxT") > 0, (g.var("room"), g.var("sfxT")))
+px0 = g.var("px")
+g.e.run(8, "left")
+check("... the game is paused while it plays (he does not move)", g.var("px") == px0, (px0, g.var("px")))
+g.e.run(40)
+check("right patron: the plane", g.var("room") == 1 and sorted(g.floor()) == [1, 2, 3, 4, 5] and (g.var("px"), g.var("py")) == (76, 128), (g.var("room"), g.floor(), g.var("px"), g.var("py")))
+pic = g.e.frame()[1]
+check("... walls of the plane", sum(row.count(0x04) for row in pic) > 200)
+# all four wrong ones are wrong, and each right one is right
+for k in range(4):
+    for who in range(4):
+        g = club(who)
+        g.go(x=76, y=10, first="x") if False else None
+        at(g, *SELLER_XY[k])
+        g.e.run(60)
+        got = "right" if g.var("room") == 1 else ("over" if g.var("msg") == 4 else "?")
+        check(f"patron {k} while the seller is {who}: {'the plane' if k == who else 'game over'}", got == ("right" if k == who else "over"), got)
+# the cycle budget with the people on the screen
+g = club(0)
+worst = 99
+for y in (8, 40, 56, 72, 96, 112):
+    for x in (40, 100):
+        at(g, x, y)
+        g.e.frame()
+        at(g, x, y)
+        g.e.wsync_log = []
+        f = g.e.frame()
+        ws, g.e.wsync_log = g.e.wsync_log, None
+        if f[0] != 262:
+            worst = -1
+        else:
+            worst = min(worst, min(75 - c for l, c in ws if l >= ws[0][0] + 40))
+        g.poke("talk", 0)
+check(f"nightclub: every picture line keeps at least 4 spare cycles (worst: {worst})", worst >= 4, worst)
 
 e.image(str(ROOT / "shots/test_end.png"))
 print("\n%d failed" % len(failed) if failed else "\nall passed")
