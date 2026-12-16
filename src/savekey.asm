@@ -1,5 +1,5 @@
 ; ==============================================================================
-; SaveKey (24LC256 on the RIGHT port: SDA = pin 3, SCL = pin 4). Mandatory for this game.
+; SaveKey (24LC256 on the RIGHT port: SDA = pin 3, SCL = pin 4). Optional: without one the game uses passwords.
 ; I2C primitives from Rockbot (the author's S.A.V.I.O.R. kernel). A line is pulled low by
 ; making its SWACNT bit an output (the SWCHA latch stays 0), released otherwise.
 ;
@@ -276,6 +276,8 @@ FlushOne subroutine         ; write back the world entry of item `iter`
     lda SkBuf+1
     cmp room
     beq .mine
+    cmp #ROOM_GONE          ; used up once: it went home, and may have been picked up again since
+    beq .mine
     cmp #ROOM_INV
     bne .next
 .mine
@@ -440,17 +442,49 @@ LoadGame subroutine          ; RAM state from the key (room, position, flags, in
     rts
 
 ; The floor slots of room `room` from the world items in the key. (Fixed objects and the walls: bank 7.)
-LoadItems subroutine        ; the world items of the key whose entry says this room, into free floor slots
-    lda #1
+LoadItems subroutine        ; the items lying in room `room`, into free floor slots. With a key: where its entries say
+    lda #1                  ; (ROOM_GONE = at home). Without: every item that lives here and is not carried.
     sta iter
 .item
+    ldx #MAX_INV-1
+.carried
+    lda inv,x
+    and #$0F
+    cmp iter
+    beq .next
+    dex
+    bpl .carried
+    lda noKey
+    bne .home
     jsr EntryAddr
     ldy #4
     jsr SkGet
     bcs .next
     lda SkBuf+1
+    cmp #ROOM_GONE
+    beq .home
+    cmp room
+    beq .place
+    bne .next
+.home
+    lda iter
+    sec
+    sbc #1
+    asl
+    asl
+    tax
+    ldy #0
+.copy
+    lda HomeTab,x
+    sta SkBuf,y
+    inx
+    iny
+    cpy #4
+    bne .copy
+    lda SkBuf+1
     cmp room
     bne .next
+.place
     jsr SkFreeSlot
     cpx #0
     beq .next
@@ -467,6 +501,9 @@ LoadItems subroutine        ; the world items of the key whose entry says this r
     cmp #N_ITEMS+1
     bcc .item
     rts
+
+HomeTab:
+    ITEM_TABLE
 
 SkFreeSlot subroutine         ; X = first free floor slot, 0 if all five are taken
     ldx #1

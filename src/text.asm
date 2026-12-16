@@ -49,7 +49,7 @@ tPtr    = pptr          ; six pointers, 12 bytes: pptr, iptr, nIptr, icon 0-5
     ENDM
 
 ; ---- messages. X = message id. Up to three lines, 2x high, centred.
-MSG_NOKEY   = 1
+MSG_PW      = 1
 MSG_SELLER  = 3         ; (2 = GAME SAVED)
 MSG_OVER    = 4
 MSG_SAVED   = 2
@@ -259,14 +259,17 @@ Blank subroutine            ; X lines of nothing
 
     include "../gen/text.inc"
 
-TxLo:   .byte 0, <TxSaveKey, <TxRequired, <TxThisGame, <TxSaved, <TxTitle1, <TxTitle2, <TxCopy1, <TxCopy2, <TxThisIs, <TxSeller, <TxGameOver, <TxPressFire
-TxHi:   .byte 0, >TxSaveKey, >TxRequired, >TxThisGame, >TxSaved, >TxTitle1, >TxTitle2, >TxCopy1, >TxCopy2, >TxThisIs, >TxSeller, >TxGameOver, >TxPressFire
+TxLo:   .byte 0, <TxPassword, <TxStart, 0, <TxSaved, <TxTitle1, <TxTitle2, <TxCopy1, <TxCopy2, <TxThisIs, <TxSeller, <TxGameOver, <TxPressFire
+TxHi:   .byte 0, >TxPassword, >TxStart, 0, >TxSaved, >TxTitle1, >TxTitle2, >TxCopy1, >TxCopy2, >TxThisIs, >TxSeller, >TxGameOver, >TxPressFire
+TX_PASSWORD = 1
+TX_START    = 2
+TX_FIRE     = 12
 
-;              (none) NOKEY SAVED SELLER OVER
+;              (none) PW    SAVED SELLER OVER
 ; INTIM value at which the text starts: 227 - lines*76/64, so the text sits where Blank put it
-MsgWait: .byte 0,     179,   143,   132,    132
-MsgTop: .byte 0,      40,    70,    80,     80
+MsgWait: .byte 0,     150,   143,   132,    132
+MsgTop: .byte 0,      64,    70,    80,     80
 MsgCol: .byte 0,      $0E,   $C8,   $1E,    $46
 MsgL1:  .byte 0,      1,     4,     9,      11
-MsgL2:  .byte 0,      2,     0,     10,     12
-MsgL3:  .byte 0,      3,     0,     0,      0
+MsgL2:  .byte 0,      0,     0,     10,     12
+MsgL3:  .byte 0,      0,     0,     0,      0

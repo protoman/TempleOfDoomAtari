@@ -7,10 +7,7 @@
 ; items by id: 1 key, 2 whip, 3 torch, 4 revolver. The start of a new game, as the entries in the key:
 ; id | uses << 4 (7 = no limit), room, screen x - BIAS, row
 ItemDefaults:
-    .byte ID_KEY   | 1<<4, ROOM_TESTROOM, 100-BIAS, 14
-    .byte ID_WHIP  | 7<<4, ROOM_TESTROOM,  32-BIAS, 11
-    .byte ID_TORCH | 3<<4, ROOM_TESTROOM, 120-BIAS,  6
-    .byte ID_REVOLVER | 7<<4, ROOM_TESTROOM, 130-BIAS, 3
+    ITEM_TABLE
 
 ; fixed objects of the rooms: room, id, screen x - BIAS, row. $FF ends the list.
 StaticObjs:

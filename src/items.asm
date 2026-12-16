@@ -278,21 +278,38 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
 .done
     rts
 
-Spend subroutine            ; one use of the selected item; the last one takes it out of the inventory
+Spend subroutine            ; a single-use item was used: out of the inventory, and back where it came from
     ldx sel
     lda inv,x
     and #$70
     cmp #$70
-    beq .rts                ; no limit
+    beq .rts                ; never used up
     lda inv,x
+    and #$0F
     sec
-    sbc #$10
-    sta inv,x
-    and #$70
-    bne .rts
-    jmp RemoveSel
+    sbc #1
+    asl
+    asl
+    tay                     ; its row in HomeTab2
+    jsr RemoveSel
+    lda HomeTab2+1,y
+    cmp room
+    bne .rts                ; it lives elsewhere: it is there when that room loads
+    jsr FreeSlot
+    cpx #0
+    beq .rts
+    lda HomeTab2,y
+    ora #$80                ; not pickable until nothing touches him
+    sta fid,x
+    lda HomeTab2+2,y
+    sta fx,x
+    lda HomeTab2+3,y
+    sta fr,x
 .rts
     rts
+
+HomeTab2:
+    ITEM_TABLE
 
 UseItem subroutine
     lda nInv
@@ -338,7 +355,7 @@ UseItem subroutine
 .aimed
     lda #SHOT_STEPS_G
     jmp ShotStart
-.torch                      ; three uses
+.torch                      ; single use
     lda torch
     eor #1
     sta torch

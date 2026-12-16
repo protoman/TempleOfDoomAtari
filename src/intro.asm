@@ -12,6 +12,7 @@
 IntroScreen subroutine
 .loop
     jsr IntroFrame
+    jsr IntroMenu
     inc frame
     lda frame
     cmp #30                 ; a moment before fire counts
@@ -22,9 +23,37 @@ IntroScreen subroutine
     jsr IntroFrame          ; and wait for it to be let go: held on, it would be a hold in the game
     bit INPT4
     bpl .release
+    lda noKey
+    beq .leave
+    lda sel
+    bmi .chosen
+    lda #$80                ; without a key: the first press brings up the menu, the second one takes it
+    sta sel
+    bne .loop
+.chosen
+    and #1
+    sta sel
+.leave
     lda #0
     sta AUDV0
     sta AUDV1
+    rts
+
+IntroMenu subroutine        ; without a key: up = START, down = PASSWORD (sel)
+    lda sel
+    bpl .rts
+    lda SWCHA
+    and #$10
+    bne .notUp
+    lda #$80
+    sta sel
+.notUp
+    lda SWCHA
+    and #$20
+    bne .rts
+    lda #$81
+    sta sel
+.rts
     rts
 
 IntroFrame subroutine       ; one whole 262 line frame
@@ -81,11 +110,27 @@ IntroFrame subroutine       ; one whole 262 line frame
     lda #COL_COPY
     jsr TextColor
     jsr SetupText
+    lda sel
+    bmi .menu
     lda #TX_COPY1
     jsr DrawLine
     ldx #3
     jsr Blank
     lda #TX_COPY2
+    jsr DrawLine
+    jmp .wait
+.menu
+    and #1
+    jsr MenuColor
+    lda #TX_START
+    jsr DrawLine
+    ldx #3
+    jsr Blank
+    lda sel
+    and #1
+    eor #1
+    jsr MenuColor
+    lda #TX_PASSWORD
     jsr DrawLine
 .wait
     lda INTIM
@@ -101,6 +146,15 @@ IntroFrame subroutine       ; one whole 262 line frame
     bne .over
     sta WSYNC
     rts
+
+MenuColor subroutine        ; A = 0: this line is the selected one
+    cmp #0
+    bne .off
+    lda #$C8
+    jmp TextColor
+.off
+    lda #$06
+    jmp TextColor
 
 ; ---- the ring. x positions (left edge of an 8 pixel sprite, centre 80): a circle is 1.6 times narrower than tall
 ; in pixels, so the radius is ~21 pixels across for the 33 lines it has down.
@@ -338,3 +392,4 @@ IntroTune:
     .byte 19,19                     ; (the first entry again: the gap test looks one entry ahead)
 
     include "../gen/intro.inc"
+    include "password.asm"

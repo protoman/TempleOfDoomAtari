@@ -46,9 +46,11 @@ Art is ASCII in `art/` (room and sprites), `tools/gen.py` turns it into `gen/*.i
 Kernel and timing notes are in the header comments of `kernel.asm`; general 2600 notes shared
 between projects are in `../2600_NOTES.md`.
 
-## SaveKey (required)
+## SaveKey (optional) and passwords
+With a SaveKey (or AtariVox) in the right port, progress and dropped items are saved in it.
 
-The game needs a SaveKey (or AtariVox) in the right port. Without one it shows "SAVEKEY REQUIRED FOR THIS GAME".
-Walk onto the checkpoint (the small pillar on the right of the room) to save the room, position, inventory, item
-uses and the state of the world. RESET shows the title screen (name, the player with a ring of eight empty item slots, a tune); press fire to go on and continue from the save. Hold SELECT while pressing fire on the title to start over.
+Without one, the game shows a 6 character password at checkpoints and when you finish a room. To continue later: press fire on the title, choose PASSWORD, then left/right picks a character, up/down changes it, fire confirms. The screen opens with `000000`, which starts the game from the beginning (fire + down goes back to the title). A password holds the room and the inventory; all other items are at their initial position.
+
+Stella plugs a SaveKey in by itself for this ROM. To play without one: `stella -bs F4 -rc JOYSTICK bin/temple.bin`.
+
 Layout and rules: see `src/savekey.asm` and `../2600_NOTES.md`.

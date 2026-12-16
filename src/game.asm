@@ -21,23 +21,26 @@ ColdStart subroutine
     sta SWBCNT              ; the save would be thrown away
     lda #GRACE_FRAMES
     sta grace
-    FAR 1, SkDetect
-    bcc .haveKey
-    lda #<MessageFrames     ; the game needs a SaveKey: say so, until RESET
-    sta farVec
-    lda #>MessageFrames
-    sta farVec+1
-    lda #MSG_NOKEY
-    sta msg
-    ldy #0                  ; until RESET
-    ldx #1                  ; bank 1
-    jsr FARCALL
+    FAR 1, SkDetect         ; C=1: no SaveKey. The game is the same, with passwords instead of saves
+    lda #0
+    rol
+    sta noKey
+    FAR 1, IntroScreen      ; the title, until fire. Without a key it has a menu: sel = 0 start, 1 password
+    lda noKey
+    beq .haveKey
+    lda sel
+    beq .new
+    FAR 1, PasswordEntry    ; room and inventory from the password. C=1: back to the title
+    bcc .password
     jmp ColdStart
+.password
+    jsr EnterAt
+    jmp MainLoop
 .haveKey
-    FAR 1, IntroScreen      ; the title, until fire. SELECT held when leaving it starts a new game (LoadGame reads it)
-    FAR 1, LoadGame
+    FAR 1, LoadGame         ; SELECT held when leaving the title starts a new game (LoadGame reads it)
     bcc .loaded
-    jsr NewGame             ; nothing valid in the key, or SELECT held
+.new
+    jsr NewGame             ; no key, nothing valid in the key, or SELECT held
 .loaded
     jsr LoadRoom
     lda px
@@ -83,6 +86,12 @@ Overscan subroutine         ; entered on the first line below the picture, VBLAN
 .noTalk
     lda saveStep
     beq .noSave
+    lda noKey
+    beq .save
+    FAR 1, PasswordShow     ; returns below the picture of its last frame: that frame is finished like a game frame
+    sta CXCLR
+    jmp Overscan
+.save
     FAR 1, SaveGame         ; GAME SAVED screens, back to back with the frames around them
     sta CXCLR               ; their text is not a wall hit
     jmp MainLoop
@@ -678,6 +687,8 @@ EnterAt subroutine          ; the player at the start of room `room`
 
 NewGame subroutine          ; defaults into RAM and into the key. Bank 0 drives, banks 1 and 7 do the parts.
     FAR 1, NewResetRam
+    lda noKey
+    bne .rts
     lda #1
     sta iter
 .item
@@ -688,6 +699,7 @@ NewGame subroutine          ; defaults into RAM and into the key. Bank 0 drives,
     cmp #N_ITEMS+1
     bcc .item
     FAR 1, NewSave
+.rts
     rts
 
 LoadRoom subroutine         ; fixed objects and the world items of room `room` (the walls are tables the kernel reads)

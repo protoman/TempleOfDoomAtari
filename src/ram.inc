@@ -49,6 +49,7 @@ fr          = fr0-1     ; (slot 0 has none: it never draws)
 gate        ds 1
 torch       ds 1
 won         ds 1
+noKey       ds 1        ; 1: no SaveKey in the right port. Passwords instead of saves, items load from the ROM
 talk        ds 1        ; the id of the person he just touched, until the frame boundary handles it (Overscan)
 mk          ds 5        ; the plane: its 4 slot rows, index 1-4 (0 stays 0 = no marker). Bit 1 = left marker closed, bit 2 = right
 gst         ds 1        ; the plane: the guard's move. Bits 0-3 frames left, bits 4-5 direction (right, left, up, down)
