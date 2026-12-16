@@ -7,7 +7,7 @@ from emu import Emu
 failed = []
 SK = 0x7E00                 # SaveKey layout, see src/savekey.asm
 ROOT = Path(__file__).resolve().parent.parent
-PLANE = ROOT / "bin/temple_plane.bin"     # the same game, starting in the plane (the nightclub is the real start)
+PLANE = ROOT / "bin/temple_test.bin"      # the same game, starting in the development room (the nightclub is the real start)
 NIGHT = ROOT / "bin/temple.bin"
 
 
@@ -102,7 +102,7 @@ lines = [f[0] for f in e.frames[-3:]]
 check("262 lines per frame", lines == [262, 262, 262], lines)
 check("192 picture lines", len(e.frames[-1][1]) == 192)
 check("a blank key gets a new game written", g.mem(0, 2) == [ord("T"), ord("D")] and g.mem(2) == [3], g.mem(0, 8))
-check("the world items are in the key", g.entry(1) == [0x11, 1, 100 - 24, 14] and g.entry(3) == [0x33, 1, 120 - 24, 6], (g.entry(1), g.entry(3)))
+check("the world items are in the key", g.entry(1) == [0x11, 3, 100 - 24, 14] and g.entry(3) == [0x33, 3, 120 - 24, 6], (g.entry(1), g.entry(3)))
 check("starts at the saved position", (g.var("px"), g.var("py")) == (76, 128))
 check("all five floor objects are in RAM", set(g.floor()) == {1, 2, 3, 4, 5}, g.floor())
 check("starts with an empty inventory", g.var("nInv") == 0)
@@ -222,12 +222,12 @@ g = Game()
 e = g.e
 g.go(x=100, y=100, first="x")           # take the key
 g.go(y=128)
-check("nothing is saved before the checkpoint", g.mem(8) == [0] and g.entry(1)[1] == 1, (g.mem(8), g.entry(1)))
+check("nothing is saved before the checkpoint", g.mem(8) == [0] and g.entry(1)[1] == 3, (g.mem(8), g.entry(1)))
 g.go(x=130)                             # walk into the checkpoint
 e.run(100)                              # the GAME SAVED screen
-check("the checkpoint saves the room and position", g.mem(3) == [1] and g.mem(4, 2) == [g.var("px") if False else g.mem(4)[0], 128], g.mem(0, 8))
+check("the checkpoint saves the room and position", g.mem(3) == [3] and g.mem(4, 2) == [g.var("px") if False else g.mem(4)[0], 128], g.mem(0, 8))
 check("... the inventory", g.mem(8, 4) == [0x11, 0, 0, 0], g.mem(8, 4))
-check("... and the items: carried one is marked so", g.entry(1) == [0x11, 0xFE, 0, 0] and g.entry(2)[1] == 1, (g.entry(1), g.entry(2)))
+check("... and the items: carried one is marked so", g.entry(1) == [0x11, 0xFE, 0, 0] and g.entry(2)[1] == 3, (g.entry(1), g.entry(2)))
 saved_px = g.mem(4)[0]
 check("the checkpoint is not hit again while you stand on it", g.var("fid", g.floor()[5]) & 0x80)
 saves = [f for f in e.frames[-3:]]
@@ -260,7 +260,7 @@ check("... and the open gate is in the walls", gate_walls(g.e) == 0, gate_walls(
 # SELECT + RESET = new game
 g.reset("select")
 check("SELECT + RESET starts over", g.var("nInv") == 0 and g.var("gate") == 0 and (g.var("px"), g.var("py")) == (76, 128))
-check("... and the key is back on the floor", g.entry(1) == [0x11, 1, 100 - 24, 14], g.entry(1))
+check("... and the key is back on the floor", g.entry(1) == [0x11, 3, 100 - 24, 14], g.entry(1))
 
 # ---------------------------------------------------------------- used up items are remembered
 g = Game()
@@ -736,7 +736,8 @@ px0 = g.var("px")
 g.e.run(8, "left")
 check("... the game is paused while it plays (he does not move)", g.var("px") == px0, (px0, g.var("px")))
 g.e.run(40)
-check("right patron: the plane", g.var("room") == 1 and sorted(g.floor()) == [1, 2, 3, 4, 5] and (g.var("px"), g.var("py")) == (76, 128), (g.var("room"), g.floor(), g.var("px"), g.var("py")))
+check("right patron: the plane", g.var("room") == 1 and sorted(g.floor()) == [11, 13] and (g.var("px"), g.var("py")) == (76, 128), (g.var("room"), g.floor(), g.var("px"), g.var("py")))
+g.e.run(160)                     # (the GAME SAVED screens come first: the game is saved on arrival)
 pic = g.e.frame()[1]
 check("... walls of the plane", sum(row.count(0x04) for row in pic) > 200)
 # all four wrong ones are wrong, and each right one is right
@@ -765,6 +766,110 @@ for y in (8, 40, 56, 72, 96, 112):
             worst = min(worst, min(75 - c for l, c in ws if l >= ws[0][0] + 40))
         g.poke("talk", 0)
 check(f"nightclub: every picture line keeps at least 4 spare cycles (worst: {worst})", worst >= 4, worst)
+
+# ---- the plane: lockers, a guard in the aisle, the boat in one locker, the next room, and the save
+LOCKER_XY = {0: (36, 8), 1: (120, 20), 2: (36, 104), 3: (120, 128)}      # a spot touching each slot (1-4), nobody else
+def plane(boat):
+    g = Game(rom=NIGHT)
+    g.poke("npcWho", 0x20)           # the answer is "right" and the beep is over: the next frame goes to the plane
+    g.poke("sfxT", 0)
+    g.e.run(4)
+    assert g.var("room") == 1, g.var("room")
+    g.e.run(160)                     # the GAME SAVED screens
+    g.poke("npcWho", boat)
+    return g
+g = plane(2)
+check("plane: four slots and the guard, the player at the bottom", sorted(g.floor()) == [11, 13] and [g.var("fid", i) for i in range(1, 5)] == [13] * 4 and g.var("fid", 5) == 11 and (g.var("px"), g.var("py")) == (76, 128), (g.floor(), g.var("px"), g.var("py")))
+check("... getting there saved the game: room 1, at the start", g.mem(3) == [1] and g.mem(4, 2) == [76, 128], g.mem(0, 8))
+# the guard: walks the aisle at 1 px a frame, back and forth inside GUARD_MIN..GUARD_MAX
+xs = []
+dirs = 0
+for i in range(420):
+    g.e.frame()
+    x = g.var("fx", 5)
+    if xs and (x - xs[-1]) * (xs[-1] - xs[-2] if len(xs) > 1 else x - xs[-1]) < 0:
+        dirs += 1
+    xs.append(x)
+check("guard: walks the aisle at one pixel a frame", all(abs(b - a) == 1 for a, b in zip(xs, xs[1:])), [(a, b) for a, b in zip(xs, xs[1:]) if abs(b - a) != 1][:5])
+check("... between x 25 and 124, turning at both ends", min(xs) + 24 >= 25 and max(xs) + 24 <= 124 and dirs >= 3 and min(xs) + 24 <= 27 and max(xs) + 24 >= 123, (min(xs) + 24, max(xs) + 24, dirs))
+check("... and every frame is 262 lines", all(f[0] == 262 for f in g.e.frames[-60:]))
+# the slots
+g = plane(2)
+at(g, *LOCKER_XY[0])
+g.e.run(3)
+check("slot without the boat: it opens (empty) and nothing else happens", g.var("fid", 1) == 14 and g.var("room") == 1, (g.var("fid", 1), g.var("room")))
+g.e.run(40)
+check("... and stays inert when touched again", g.var("fid", 1) == 14 and g.var("room") == 1 and g.var("sfxT") == 0, (g.var("fid", 1), g.var("room"), g.var("sfxT")))
+for k in range(4):
+    g = plane(k)
+    at(g, *LOCKER_XY[k])
+    g.e.run(6)
+    waiting = g.var("room") == 1 and g.var("sfxT") > 0
+    px0 = g.var("px")
+    g.e.run(4, "left")
+    paused = g.var("px") == px0
+    g.e.run(60)
+    check(f"slot {k + 1} has the boat: the beep plays first (the game paused), then the next room", waiting and paused and g.var("room") == 2 and (g.var("px"), g.var("py")) == (76, 128), (waiting, paused, g.var("room"), g.var("px"), g.var("py")))
+g.e.run(160)
+check("... and the game is saved there (room 2)", g.mem(3) == [2], g.mem(0, 8))
+pic = g.e.frame()[1]
+check("... the river room (a placeholder) has walls and nothing else", sum(row.count(0x04) for row in pic) > 200 and not g.floor(), g.floor())
+# switched off and on: the game continues where it was saved
+keymem = g.e.key.mem
+g2 = Game(keymem=keymem, rom=NIGHT)
+check("restarting the game after the plane goes straight to the river room", g2.var("room") == 2, g2.var("room"))
+g = plane(1)
+keymem = g.e.key.mem
+g2 = Game(keymem=keymem, rom=NIGHT)
+check("restarting the game after the nightclub goes straight to the plane", g2.var("room") == 1 and sorted(g2.floor()) == [11, 13] and (g2.var("px"), g2.var("py")) == (76, 128), (g2.var("room"), g2.floor(), g2.var("px"), g2.var("py")))
+# the guard catches him: the buzz plays, the game is paused, and the room starts again
+g = plane(0)
+g.poke("fx", 70 - 24, 5)
+at(g, 70, 72)
+g.e.run(6)
+waiting = g.var("room") == 1 and g.var("sfxT") > 0
+px0 = g.var("fx", 5)
+g.e.run(4)
+frozen = g.var("fx", 5) == px0
+g.e.run(60)
+check("guard touches him: the buzz plays first (the guard paused too), then the room starts again", waiting and frozen and (g.var("px"), g.var("py")) == (76, 128) and [g.var("fid", i) for i in range(1, 5)] == [13] * 4 and g.var("msg") != 4, (waiting, frozen, g.var("px"), g.var("py")))
+# crossing the aisle: possible between the passes of the guard, and not when walking into him
+def cross(delay):
+    g = plane(0)
+    g.poke("fx", 26 - 24, 5)         # the guard at the left end, walking right
+    g.poke("npcWho", 0)
+    g.go(x=108, y=128, first="x")    # below the right gap
+    g.e.run(delay)
+    for _ in range(140):
+        if g.var("room") != 1 or g.var("sfxT") > 0:
+            return "caught"
+        if g.var("py") <= 12:
+            return "over"
+        g.e.frame("up")
+    return "stuck"
+res = {d: cross(d) for d in range(0, 160, 20)}
+check("the right gap can be crossed at the right moment (and the guard catches him at the wrong one)", "over" in res.values() and "caught" in res.values(), res)
+# the cycle budget with the guard and the slots on the screen
+g = plane(0)
+worst = 99
+for gx in (26, 60, 110, 124):
+    for y in (8, 40, 72, 100, 128):
+        g.poke("fx", gx - 24, 5)
+        at(g, 76, y)
+        g.e.frame()
+        at(g, 76, y)
+        g.e.wsync_log = []
+        f = g.e.frame()
+        ws, g.e.wsync_log = g.e.wsync_log, None
+        if f[0] != 262:
+            worst = -1
+        else:
+            worst = min(worst, min(75 - c for l, c in ws if l >= ws[0][0] + 40))
+        g.poke("talk", 0)
+        g.poke("npcWho", 0)
+        for i in range(1, 5):
+            g.poke("fid", 13, i)
+check(f"plane: every picture line keeps at least 4 spare cycles (worst: {worst})", worst >= 4, worst)
 
 e.image(str(ROOT / "shots/test_end.png"))
 print("\n%d failed" % len(failed) if failed else "\nall passed")

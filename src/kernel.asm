@@ -63,7 +63,23 @@ Line3
     stx GRP1
     PREP
     PREFETCH
-    PLAINS                  ; line 5
+    sta WSYNC               ; line 5: the slot markers of the plane (missile 1 left, the ball right), by RoomMk
+    sta GRP0
+    stx GRP1
+    SHOTLINE
+    ldx rowG                ; rowG was incremented at line 3: this is the entry of the NEXT row's number
+    lda RoomMk,x            ; (see gen.py): 0 = off, 1-4 = the slot row whose markers are on from here
+    tax
+    lda mk,x                ; bit 1 = left marker closed (ENAM1 reads bit 1), bit 2 = right (shifted into bit 1: ENABL)
+    sta ENAM1               ; the left one is switched after its pixel has gone by (x 12): a line later than the ball
+    lsr
+    sta ENABL
+    lda curId               ; the markers are missile 1: they use player 1's colour. A row with no object leaves it
+    bne .keepCol            ; alone; any other sets it back to the plane's colour so a guard above does not recolour them
+    lda #COL_CABIN
+    sta COLUP1
+.keepCol
+    PREFETCH
     PLAINS                  ; line 6
     sta WSYNC               ; line 7
     sta GRP0

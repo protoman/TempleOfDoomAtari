@@ -190,28 +190,32 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
     clc
     adc #PH-3+REARM_Y
     cmp #PH/2+5+REARM_Y*2
-    bcc .next               ; still near it
+    bcs .rearm
+    jmp .next               ; still near it
 .rearm
     lda fid,x
     and #$7F
     sta fid,x
+.nextJ
     jmp .next
 .touch
     bit CXPPMM              ; the TIA: did player 0 and player 1 overlap a pixel in this frame?
-    bpl .next
+    bpl .nextJ
     lda px                  ; which object: the one in reach of the player's box (the hardware said it is
     sec                     ; touching one; this only tells which, so the box may be loose)
     sbc tmp
     clc
     adc #PW-1
     cmp #PW+7
-    bcs .next
+    bcs .nextJ
     ldy #7                  ; reach: the glyph's row of 8 against any of the player's PH lines
     lda fid,x
     and #$0F
     cmp #ID_BARTENDER
     bcc .reach
-    ldy #15                 ; a person is two rows tall
+    cmp #ID_LOWER
+    bcs .reach
+    ldy #15                 ; a person (and the guard) is two rows tall
 .reach
     sty tmp
     lda tmp2
@@ -235,7 +239,7 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
     and #$0F
     cmp #ID_CHECK
     beq .check
-    bcs .person
+    bcs .notItem
     ldy nInv
     cpy #MAX_INV
     bcs .next
@@ -247,7 +251,15 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
     lda #SFX_PICK
     jsr PlaySfx2
     jmp .next
+.notItem
 .person                     ; a dialog: handled at the frame boundary (Overscan), disarmed until he walks away
+    sta tmp                 ; talk = the id, and the slot of the object in the high nibble
+    txa
+    asl
+    asl
+    asl
+    asl
+    ora tmp
     sta talk
     lda fid,x
     ora #$80
@@ -546,3 +558,203 @@ FreeSlot subroutine         ; X = first free floor slot, 0 if all five are taken
     ldx #0
 .rts
     rts
+
+
+; ==============================================================================
+; The plane (room 1): tiles of 8 x 16, 19 by 9 inside a thin frame. The slots are markers the kernel draws (missile 1 on
+; the left, the ball on the right) at the ends of the four corridors; he opens one by walking into it. The boat is in one
+; of the eight (npcWho bits 0-2). The guard walks tile by tile, in any direction, and is caught by touching him.
+; ==============================================================================
+PlaneInit subroutine
+    lda #6                  ; both markers of each slot row closed
+    ldx #4
+.mk
+    sta mk,x
+    dex
+    bne .mk
+    stx mk                  ; mk[0] = 0: the rows without a marker read it
+    stx gst
+    rts
+
+PlaneStep subroutine
+    ; ---- the corridors are exactly as tall as he is: when a sideways step is blocked, he is nudged towards the tile rows
+    lda blocked
+    and #BTN_LEFT|BTN_RIGHT
+    beq .slots
+    lda py
+    and #15
+    cmp #8                  ; tile rows start at line 8 + 16 k
+    beq .slots
+    bcc .nudgeDown
+    dec py
+    jmp .unblock
+.nudgeDown
+    inc py
+.unblock
+    lda blocked             ; and the sideways step is tried again at once
+    and #~(BTN_LEFT|BTN_RIGHT)
+    sta blocked
+.slots
+    ; ---- a marker touched? (missile 1 over him: CXM1P bit 7, the ball over him: CXP0FB bit 6.) Which slot row: from py
+    lda py
+    sec
+    sbc #9
+    bcc .guard
+    lsr
+    lsr
+    lsr
+    lsr
+    lsr
+    cmp #4
+    bcs .guard
+    sta tmp                 ; the slot row, 0-3
+    tax
+    inx                     ; 1-4: its index in mk
+    bit CXM1P
+    bpl .noLeft
+    lda #2
+    ldy #0
+    jsr .open
+.noLeft
+    lda CXP0FB
+    and #$40
+    beq .guard
+    lda #4
+    ldy #1
+    jsr .open
+    jmp .guard
+.open                       ; A = the marker's bit in mk, X = mk index, Y = 0 left / 1 right
+    sta tmp2
+    and mk,x
+    beq .shut               ; already open
+    lda mk,x
+    eor tmp2
+    sta mk,x                ; it disappears
+    lda tmp
+    asl
+    sta tmp2
+    tya
+    clc
+    adc tmp2                ; the slot, 0-7
+    sta tmp2
+    lda npcWho
+    and #7
+    cmp tmp2
+    beq .boat
+    lda #SFX_NO
+    jmp PlaySfx2
+.boat
+    lda #SFX_OK
+    jsr PlaySfx2
+    lda npcWho
+    ora #NPC_RIGHT         ; the beep plays, then the game moves on (NpcFinish)
+    sta npcWho
+.shut
+    rts
+
+    ; ---- the guard (slot 1): 8 frames per tile; a new direction is picked, from the moment's numbers, whenever he is
+    ; on a tile. Left and right are one pixel a frame; up and down hop a whole tile (the object lives in two rows)
+    ; and then rest the same 8 frames.
+.guard
+    lda gst
+    and #$0F
+    beq .decide
+    dec gst
+    lda gst
+    and #$30
+    beq .stepR
+    cmp #$10
+    bne .rts
+    dec fx+1
+    rts
+.stepR
+    inc fx+1
+.rts
+    rts
+.decide
+    lda frame
+    lsr
+    lsr
+    lsr
+    clc
+    adc px
+    adc py
+    adc fx+1
+    adc fr+1
+    and #3
+    sta tmp                 ; the direction to try first
+    lda #4
+    sta tmp2                ; four tries
+.try
+    lda fx+1
+    clc
+    adc #BIAS-4
+    lsr
+    lsr
+    lsr
+    tax                     ; his tile column
+    lda fr+1
+    sec
+    sbc #1
+    lsr
+    tay                     ; his tile row
+    lda tmp
+    beq .toR
+    cmp #1
+    beq .toL
+    cmp #2
+    beq .toU
+    iny
+    jmp .test
+.toR
+    inx
+    jmp .test
+.toL
+    dex
+    jmp .test
+.toU
+    dey
+.test
+    cpy #9                  ; rows 0-8 (a step above 0 wraps to 255)
+    bcs .bad
+    cpx #3                  ; columns 3-15: objects cannot be drawn further out
+    bcc .bad
+    cpx #16
+    bcs .bad
+    tya
+    and #1
+    bne .go                 ; a slot row: open
+    lda SeatTab,x           ; a seat row: only between the seats
+    bne .go
+.bad
+    lda tmp
+    clc
+    adc #1
+    and #3
+    sta tmp
+    dec tmp2
+    bne .try
+    rts
+.go
+    lda tmp
+    asl
+    asl
+    asl
+    asl
+    ora #8
+    sta gst
+    lda tmp
+    cmp #2
+    bne .notUp
+    dec fr+1
+    dec fr+1
+    rts
+.notUp
+    cmp #3
+    bne .rts
+    inc fr+1
+    inc fr+1
+    rts
+
+SeatTab:                    ; by tile column: the seat rows are open between the seats
+    .byte 0, 0, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1

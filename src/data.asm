@@ -31,7 +31,7 @@ SfxLen:
 ; same blue, so the one the bartender points out (gold) is the only one that stands out
 IdColor:
     .byte 0, COL_ITEM, COL_ITEM, COL_ITEM, COL_ITEM, COL_ITEM
-    .byte $8E, $8E, $8E, $8E, $8E, $8E, 0, 0, 0, 0
+    .byte $8E, $8E, $8E, $8E, $8E, $8E, $8E, 0, 0, 0         ; 6-11 people and guard, 12 lower half
     ds $30, 0
     ds 16, COL_ITEM
 

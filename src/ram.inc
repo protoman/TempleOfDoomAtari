@@ -50,6 +50,8 @@ gate        ds 1
 torch       ds 1
 won         ds 1
 talk        ds 1        ; the id of the person he just touched, until the frame boundary handles it (Overscan)
+mk          ds 5        ; the plane: its 4 slot rows, index 1-4 (0 stays 0 = no marker). Bit 1 = left marker closed, bit 2 = right
+gst         ds 1        ; the plane: the guard's move. Bits 0-3 frames left, bits 4-5 direction (right, left, up, down)
 npcWho      ds 1        ; the nightclub: which patron (0-3) is the right one; bit 7 = the bartender has pointed him out
 shx         ds 1        ; the shot (missile 0): x of its left edge
 shy         ds 1        ; its top line (it is 2 lines tall), 0..159

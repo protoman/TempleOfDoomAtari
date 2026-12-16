@@ -143,6 +143,9 @@ class Emu:
         self.wsync_log = None
         self.audio = {}
         self.cx_p0p1 = False        # CXPPMM bit 7: player 0 over player 1
+        self.cx_p0bl = False        # CXP0FB bit 6: player 0 over the ball
+        self.cx_m1p0 = False        # CXM1P bit 7: missile 1 over player 0
+        self.cx_p1pf = False        # CXP1FB bit 7: player 1 over the playfield
         self.cx_p0pf = False        # CXP0FB bit 7: player 0 over playfield, latched until CXCLR      # [(line, cycle in line)] of every WSYNC strobe when a list
         self.mpu = MPU(memory=Bus(self))
         self.mpu.pc = self.read(0xFFFC) | self.read(0xFFFD) << 8
@@ -214,7 +217,13 @@ class Emu:
     def tia_read(self, r):
         if r == 0x02:       # CXP0FB
             self.render((self.mpu.processorCycles + 1) * 3)
-            return 0x80 if self.cx_p0pf else 0
+            return (0x80 if self.cx_p0pf else 0) | (0x40 if self.cx_p0bl else 0)
+        if r == 0x01:       # CXM1P
+            self.render((self.mpu.processorCycles + 1) * 3)
+            return 0x80 if self.cx_m1p0 else 0
+        if r == 0x03:       # CXP1FB
+            self.render((self.mpu.processorCycles + 1) * 3)
+            return 0x80 if self.cx_p1pf else 0
         if r == 0x07:       # CXPPMM
             self.render((self.mpu.processorCycles + 1) * 3)
             return 0x80 if self.cx_p0p1 else 0
@@ -280,6 +289,12 @@ class Emu:
                                 spr = True
                     if p == 0 and spr and pf[x // 4]:
                         self.cx_p0pf = True
+                    if p == 1 and spr and pf[x // 4]:
+                        self.cx_p1pf = True
+                    if p == 0 and spr and bl:
+                        self.cx_p0bl = True
+                    if p == 0 and spr and t[0x1E] & 2 and (x - self.pos[3]) % 160 < 1 << (t[0x05] >> 4 & 3):
+                        self.cx_m1p0 = True
                     if spr:
                         seen[p] = True
                     if mis or spr:
@@ -335,6 +350,9 @@ class Emu:
         if r == 0x2C:       # CXCLR
             self.cx_p0pf = False
             self.cx_p0p1 = False
+            self.cx_p0bl = False
+            self.cx_m1p0 = False
+            self.cx_p1pf = False
         self.tia[r] = v
 
     # ------------------------------------------------------------- run

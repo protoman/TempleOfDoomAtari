@@ -167,6 +167,25 @@ VBlankWork subroutine
     adc #CURADJ             ; (a missile strobe, like the ball's, lands a pixel left of a player's)
     ldx #2                  ; PosObj reaches RESM0 / HMM0 with X = 2
     jsr PosObj
+    lda room
+    cmp #ROOM_PLANE
+    bne .noMarkers
+    lda #COL_CABIN          ; the plane: cabin colours, the slot markers (missile 1 left, the ball right) 8 wide
+    sta COLUPF
+    sta COLUP1
+    lda #$30
+    sta NUSIZ1
+    lda #$31
+    sta CTRLPF
+    lda #0
+    sta VDELBL
+    lda #MK_LX+CURADJ
+    ldx #3
+    jsr PosObj
+    lda #MK_RX+CURADJ
+    ldx #4
+    jsr PosObj
+.noMarkers
     sta WSYNC
     sta HMOVE
     sta WSYNC
@@ -263,6 +282,10 @@ Logic subroutine
 .after
     FAR 2, ShotTick
     FAR 2, Pickup
+    lda room
+    cmp #ROOM_PLANE
+    bne .moved
+    FAR 2, PlaneStep
 .moved
     lda gate
     beq .done
@@ -461,6 +484,8 @@ BuildRows subroutine
     and #$0F
     cmp #ID_BARTENDER
     bcc .next               ; an item or the save point: one row
+    cmp #ID_LOWER
+    bcs .next               ; a slot of the plane: one row
     iny                     ; a person: the lower half is another object, on the row below, with x = 0: it is
     lda fid,x               ; drawn where the upper half put player 1. One of two spare slots, by colour
     and #LIT
@@ -548,12 +573,16 @@ SfxTick subroutine
 
 ; ---- the nightclub. Talk to the bartender: he says who the seller is (that person's colour changes). Talk to the
 ; seller: a beep, and the plane. Talk to anybody else: buzz, GAME OVER, back to the title.
-NpcTalk subroutine          ; `talk` = the id of the person touched
+NpcTalk subroutine          ; `talk` = the id of what was touched, and its slot in the high nibble
     lda talk
+    sta tmp2
     ldx #0
     stx talk
+    and #$0F
     cmp #ID_BARTENDER
     beq .bartender
+    cmp #ID_GUARD
+    beq .caught
     sec
     sbc #ID_PATRON
     and #3                  ; patron 0-3
@@ -562,7 +591,8 @@ NpcTalk subroutine          ; `talk` = the id of the person touched
     and #3
     cmp tmp
     beq .right
-    lda #SFX_WRONG          ; ---- wrong: the buzz (NpcFinish then shows GAME OVER once it has ended)
+.caught                     ; ---- wrong patron, or the guard: the buzz (NpcFinish follows when it has ended)
+    lda #SFX_WRONG
     jsr PlaySfx
     lda npcWho
     ora #NPC_WRONG
@@ -575,7 +605,6 @@ NpcTalk subroutine          ; `talk` = the id of the person touched
     ora #NPC_RIGHT
     sta npcWho
     rts
-
 .bartender                  ; ---- "THIS IS THE SELLER", and the seller changes colour
     lda #MSG_SELLER
     sta msg
@@ -607,8 +636,10 @@ NpcTalk subroutine          ; `talk` = the id of the person touched
 NpcFinish subroutine        ; the beep or the buzz is over
     lda npcWho
     and #NPC_WRONG
-    beq .right
-    lda #MSG_OVER           ; GAME OVER, until fire, and back to the title
+    beq .advance
+    lda room
+    bne .restart            ; caught by the guard: the room starts again
+    lda #MSG_OVER           ; the nightclub: GAME OVER, until fire, and back to the title
     sta msg
     FAR 1, MessageWaitFire
     lda #0
@@ -616,13 +647,22 @@ NpcFinish subroutine        ; the beep or the buzz is over
     pla                     ; not to the frame that called us
     pla
     jmp ColdStart
-.right
-    lda npcWho
-    and #$9F
-    sta npcWho
-    lda #ROOM_PLANE
-    sta room
+.restart
+    jmp EnterAt
+.advance                    ; the right person, the boat: the next room, and the game is saved there
+    inc room
+    jsr EnterAt
+    lda #1
+    sta saveStep
+    rts
+
+EnterAt subroutine          ; the player at the start of room `room`
     lda #76
+    ldx room
+    cpx #ROOM_PLANE
+    bne .startX
+    lda #29                 ; the plane: tile 3 of the bottom row (the middle one is a seat)
+.startX
     sta px
     sta opx
     lda #152-PH
@@ -659,13 +699,14 @@ LoadRoom subroutine         ; fixed objects and the world items of room `room` (
     bne .clear
     FAR 7, LoadStatic
     FAR 1, LoadItems
+    lda frame               ; who the seller is, which slot has the boat: decided by nothing but the moment
+    and #7
+    sta npcWho              ; (bits 0-2: the seller / the slot with the boat, 5-6: an answer is playing, 7: the seller was pointed out)
     lda room
-    cmp #ROOM_NIGHTCLUB
-    bne .rts
-    lda frame               ; the nightclub: who is the seller is not decided by anything but the moment
-    and #3
-    sta npcWho
-.rts
+    cmp #ROOM_PLANE
+    bne .noPlane
+    FAR 2, PlaneInit
+.noPlane
     rts
 
 

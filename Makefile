@@ -1,9 +1,9 @@
 ROM = bin/temple.bin
-PLANE = bin/temple_plane.bin
+PLANE = bin/temple_test.bin
 PY = .venv/bin/python
 SRC = $(wildcard src/*.asm src/*.inc)
 
-all: $(ROM) $(PLANE)
+all: $(ROM)
 
 gen/stamp: tools/gen.py art/rooms.txt art/sprites.txt art/texts.txt
 	$(PY) tools/gen.py art gen
@@ -16,7 +16,7 @@ $(ROM): $(SRC) gen/stamp
 	@test `stat -c %s $(ROM)` -eq 32768 || { echo "ROM is not 32K"; exit 1; }
 
 $(PLANE): $(SRC) gen/stamp
-	cd src && dasm main.asm -f3 -DSTART_ROOM=1 -o../$(PLANE) -l../bin/temple_plane.lst -s../bin/temple_plane.sym
+	cd src && dasm main.asm -f3 -DSTART_ROOM=3 -o../$(PLANE) -l../bin/temple_test.lst -s../bin/temple_test.sym
 
 run: $(ROM)
 	stella -bs F4 $(ROM)

@@ -7,14 +7,16 @@
 ; items by id: 1 key, 2 whip, 3 torch, 4 revolver. The start of a new game, as the entries in the key:
 ; id | uses << 4 (7 = no limit), room, screen x - BIAS, row
 ItemDefaults:
-    .byte ID_KEY   | 1<<4, ROOM_PLANE, 100-BIAS, 14
-    .byte ID_WHIP  | 7<<4, ROOM_PLANE,  32-BIAS, 11
-    .byte ID_TORCH | 3<<4, ROOM_PLANE, 120-BIAS,  6
-    .byte ID_REVOLVER | 7<<4, ROOM_PLANE, 130-BIAS, 3
+    .byte ID_KEY   | 1<<4, ROOM_TESTROOM, 100-BIAS, 14
+    .byte ID_WHIP  | 7<<4, ROOM_TESTROOM,  32-BIAS, 11
+    .byte ID_TORCH | 3<<4, ROOM_TESTROOM, 120-BIAS,  6
+    .byte ID_REVOLVER | 7<<4, ROOM_TESTROOM, 130-BIAS, 3
 
 ; fixed objects of the rooms: room, id, screen x - BIAS, row. $FF ends the list.
 StaticObjs:
-    .byte ROOM_PLANE, ID_CHECK, 130-BIAS, 17
+    .byte ROOM_TESTROOM, ID_CHECK, 130-BIAS, 17
+    ; the plane: the guard (tile 8, slot row 3: kernel rows 7-8). The slots are markers the kernel draws, not objects
+    .byte ROOM_PLANE, ID_GUARD,   68-BIAS,  7
     ; the nightclub: the bartender behind the counter, a patron beside each of the four tables (on the side towards the
     ; middle: the colour of an object is set on the line before it is drawn, which is too late for x below ~30)
     .byte ROOM_NIGHTCLUB, ID_BARTENDER,  128-BIAS,  3       ; rows 3-4: at the far end of the corridor behind the counter

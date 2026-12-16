@@ -37,6 +37,7 @@ HMM1    = $23
 HMBL    = $24
 VDELP0  = $25
 VDELP1  = $26
+VDELBL  = $27
 HMOVE   = $2A
 HMCLR   = $2B
 CXCLR   = $2C
