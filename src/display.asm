@@ -110,6 +110,44 @@ VBlankWork subroutine
     lda #COL_FOREST
     sta COLUBK
 .noForest
+    lda room
+    sec
+    sbc #ROOM_VILLAGE
+    cmp #8
+    bcs .noVillage
+    tax
+    cmp #ROOM_STORE-ROOM_VILLAGE
+    bne .notStore
+    ldy #5
+    sty NUSIZ1              ; what the store sells is shown big
+.notStore
+    lda VilPF,x
+    sta COLUPF
+    lda VilBG,x
+    sta COLUBK
+    lda #0
+    sta mk
+    sta VDELBL
+    ldy VilBall,x
+    beq .noPlug
+    lda #$21
+    sta CTRLPF              ; the ball 4 wide, like a column of the playfield
+    cpy #1
+    bne .plugRight
+    sta WSYNC               ; at the left edge: strobed in the blank it lands on pixel 2, and HMOVE takes it to 0
+    sta RESBL
+    lda #$20
+    sta HMBL
+    bne .plugOn
+.plugRight
+    lda #156+CURADJ
+    ldx #4
+    jsr PosObj
+.plugOn
+    ldy #4                  ; mk bit 2: the kernel shifts it into ENABL
+.noPlug
+    sty mk+1
+.noVillage
     sta WSYNC
     sta HMOVE
     sta WSYNC
@@ -163,6 +201,14 @@ PlayerHi:
     .byte >PlayerGfx, >PlayerGfx2, >PlayerGfx3
 
 
+; Mayapore, by room: walls, ground, and the closed side exit to plug (0 none, 1 left, 2 right)
+VilPF:
+    .byte $C6, $24, $1A, $28, $64, $A6, $06, $0C
+VilBG:
+    .byte $E2, $00, $42, $F2, $00, $00, $D0, $E4
+VilBall:
+    .byte 1, 0, 0, 2, 1, 0, 0, 2
+
 ; dark room, then lit by the torch
 ColPF:
     .byte $04, $2A
@@ -172,9 +218,13 @@ ColBG:
 ; colour of a floor object by id (index = id, plus $40 when LIT): items and the save point gold, all the people the
 ; same blue, so the one the bartender points out (gold) is the only one that stands out
 IdColor:
-    .byte 0, COL_ITEM, COL_ITEM, COL_ITEM, COL_ITEM, COL_ITEM
-    .byte $8E, $8E, $8E, $8E, $8E, $8E, $8E, 0, 0, 0         ; 6-11 people and guard, 12 lower half
-    ds $30, 0
-    ds 16, COL_ITEM
+    .byte 0, COL_ITEM, COL_ITEM, COL_ITEM, COL_ITEM, COL_ITEM, COL_ITEM, $38, $8E   ; items, bonfire, a person's legs
+    .byte $8E, $8E, $8E, $8E, $8E, $8E, $0E, $C8        ; 9-16: people, guard, priest, mayor
+    .byte $0A, $0E, COL_ITEM, COL_ITEM                  ; 17-20: statue, ghost, the store's goods
+    .byte $0A, $0E, COL_ITEM, COL_ITEM                  ; 21-24: their lower halves
+    ds $40-25, 0
+    ds 17, COL_ITEM                                     ; LIT ...
+    .byte $0A, $02                                           ; ... a ghost in the dark half of his blink
+    .byte COL_ITEM, COL_ITEM, $0A, $02, COL_ITEM, COL_ITEM
 
     include "../gen/sprites.inc"

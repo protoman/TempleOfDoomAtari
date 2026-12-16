@@ -23,11 +23,10 @@ IntroScreen subroutine
     jsr IntroFrame          ; and wait for it to be let go: held on, it would be a hold in the game
     bit INPT4
     bpl .release
-    lda noKey
-    beq .leave
     lda sel
     bmi .chosen
-    lda #$80                ; without a key: the first press brings up the menu, the second one takes it
+    lda gate                ; the first press brings up the menu, the second one takes it. gate is still unused here:
+    ora #$80                ; bank 0 put the option to start on in it (1: there is a save to continue)
     sta sel
     bne .loop
 .chosen
@@ -39,7 +38,7 @@ IntroScreen subroutine
     sta AUDV1
     rts
 
-IntroMenu subroutine        ; without a key: up = START, down = PASSWORD (sel)
+IntroMenu subroutine        ; up and down (sel): NEW GAME / CONTINUE, without a key START / PASSWORD
     lda sel
     bpl .rts
     lda SWCHA
@@ -122,7 +121,8 @@ IntroFrame subroutine       ; one whole 262 line frame
 .menu
     and #1
     jsr MenuColor
-    lda #TX_START
+    ldx noKey
+    lda FirstLabel,x
     jsr DrawLine
     ldx #3
     jsr Blank
@@ -130,7 +130,8 @@ IntroFrame subroutine       ; one whole 262 line frame
     and #1
     eor #1
     jsr MenuColor
-    lda #TX_PASSWORD
+    ldx noKey
+    lda SecondLabel,x
     jsr DrawLine
 .wait
     lda INTIM
@@ -146,6 +147,11 @@ IntroFrame subroutine       ; one whole 262 line frame
     bne .over
     sta WSYNC
     rts
+
+FirstLabel:                 ; the menu's two lines, with a key and without
+    .byte TX_NEWGAME, TX_START
+SecondLabel:
+    .byte TX_CONTINUE, TX_PASSWORD
 
 MenuColor subroutine        ; A = 0: this line is the selected one
     cmp #0

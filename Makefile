@@ -16,7 +16,7 @@ $(ROM): $(SRC) gen/stamp
 	@test `stat -c %s $(ROM)` -eq 32768 || { echo "ROM is not 32K"; exit 1; }
 
 $(PLANE): $(SRC) gen/stamp
-	cd src && dasm main.asm -f3 -DSTART_ROOM=5 -o../$(PLANE) -l../bin/temple_test.lst -s../bin/temple_test.sym
+	cd src && dasm main.asm -f3 -DSTART_ROOM=13 -o../$(PLANE) -l../bin/temple_test.lst -s../bin/temple_test.sym
 
 run: $(ROM)
 	stella -bs F4 $(ROM)

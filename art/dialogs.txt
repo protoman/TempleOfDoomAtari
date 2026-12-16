@@ -4,3 +4,67 @@
 [seller]
 THIS IS THE
 SELLER
+
+[curse_town]
+THERE IS A
+CURSE IN
+THIS TOWN
+
+[forget]
+I AM
+DRINKING
+TO FORGET
+
+[damn]
+DAMN CURSE!
+
+[priest]
+CURSE CAME
+FROM TEMPLE
+
+[pray]
+I PRAY FOR
+CURSE LIFT
+
+[repent]
+REPENT YOUR
+SINS!
+
+[cozy]
+IT IS COZY
+HERE
+
+[afraid]
+I AM
+FRIGHTENED
+
+# the mayor says these two, one after the other
+[mayor]
+CURSE
+STARTED WHEN
+
+[mayor2]
+SANKARA
+STONE WAS
+STOLEN
+
+[evil]
+WHO STOLE IT
+IS EVIL
+
+[where]
+WHERE IT
+COULD BE?
+
+[welcome]
+WELCOME TO
+MAYAPORE
+
+[good_place]
+THIS WAS A
+GOOD PLACE
+
+[peace]
+I MISS
+PEACEFUL
+DAYS

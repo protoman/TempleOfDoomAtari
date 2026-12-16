@@ -25,7 +25,14 @@ ColdStart subroutine
     lda #0
     rol
     sta noKey
-    FAR 1, IntroScreen      ; the title, until fire. Without a key it has a menu: sel = 0 start, 1 password
+    bne .title
+    FAR 1, SkHasSave        ; with a save in the key, the menu starts on CONTINUE (gate carries that to the title)
+    lda #0
+    rol
+    eor #1
+    sta gate
+.title
+    FAR 1, IntroScreen      ; the title, until fire, then its menu: sel = 0 new game / start, 1 continue / password
     lda noKey
     beq .haveKey
     lda sel
@@ -37,6 +44,10 @@ ColdStart subroutine
     jsr EnterAt
     jmp MainLoop
 .haveKey
+    lda sel
+    beq .new
+    lda #0
+    sta sel
     FAR 1, LoadGame         ; SELECT held when leaving the title starts a new game (LoadGame reads it)
     bcc .loaded
 .new
@@ -80,6 +91,20 @@ OverscanTimed               ; (the display has started the timer itself)
     sta WSYNC               ; VSYNC starts on a line boundary: 3 + 37 + 192 + 30 = 262
     lda talk
     beq .noTalk
+    bpl .someone
+    and #$7F                ; through an exit: first the key hears what he did with the coin, as the room he left ...
+    ldy room
+    sta room
+    sty talk
+    FAR 1, FlushCoin
+    lda talk                ; ... then the new room
+    sta room
+    lda #0
+    sta talk
+    jsr LoadRoom
+    sta CXCLR
+    jmp .noTalk
+.someone
     lda npcWho
     and #NPC_PENDING
     beq .talk
@@ -191,8 +216,22 @@ Logic subroutine
     jmp .after2
 .moved
     cmp #ROOM_MAZE
-    bne .after2
+    bne .notMazeStep
     FAR 2, MazeStep
+    jmp .after2
+.notMazeStep
+    sec
+    sbc #ROOM_VILLAGE
+    cmp #8
+    bcs .after2
+    lda room
+    pha
+    FAR 2, VillageStep
+    pla
+    cmp room
+    beq .after2
+    ora #$80                ; he walked through an exit: the room is loaded at the frame boundary (Overscan), where
+    sta talk                ; the stack is empty. talk = $80 | the room he left
 .after2
     lda gate
     beq .done
@@ -204,6 +243,7 @@ Logic subroutine
     lda #SFX_OK
     jsr PlaySfx
 .done
+    jsr FluteTick
     jsr BuildRows
     jsr HudPrep
     sta CXCLR               ; both latches (CXP0FB, CXPPMM) were read above; they now collect the next frame
@@ -238,8 +278,16 @@ ReadInput subroutine
 ; A DIAGONAL that hit does not say which axis it was, so the next frames try the horizontal part alone, then the
 ; vertical part alone (`probe`), and only the axis that hit is blocked: he slides along the wall at full speed.
 Collide subroutine
-    bit CXP0FB
-    bpl .free
+    lda room
+    sec
+    sbc #ROOM_VILLAGE
+    cmp #8
+    lda CXP0FB
+    bcc .withBall           ; in the village the ball is a wall too (it plugs a closed exit)
+    and #$80
+.withBall
+    and #$C0
+    beq .free
     lda opx
     sta px
     lda opy
@@ -326,7 +374,8 @@ MovePlayer subroutine
     sta moving
     and #BTN_RIGHT
     beq .noRight
-    lda #0
+    lda face
+    and #$F7
     sta face
     inc px
     jmp .vertical
@@ -334,7 +383,8 @@ MovePlayer subroutine
     lda moving
     and #BTN_LEFT
     beq .vertical
-    lda #8
+    lda face
+    ora #8
     sta face
     dec px
 .vertical
@@ -376,11 +426,20 @@ BuildRows subroutine
     sta rowItem,x
     dex
     bpl .clear
-    lda #ID_LOWER           ; the spare slots: the same glyph, x 0, one of them in the lit colour
+    ldx #0                  ; the two spare slots, x 0: what the lower halves in this room look like, plain and lit
+    lda room
+    sec
+    sbc #ROOM_STORE
+    cmp #3
+    bcs .legs
+    tax
+    inx
+.legs
+    lda LowerA,x
     sta fid+SLOT_LOW
-    ora #LIT
+    lda LowerB,x
     sta fid+SLOT_LOW+1
-    ldx #5
+    ldx #N_SLOTS
 .slot
     lda fid,x
     beq .next
@@ -388,11 +447,9 @@ BuildRows subroutine
     txa
     sta rowItem,y
     lda fid,x
-    and #$0F
+    and #$1F
     cmp #ID_BARTENDER
-    bcc .next               ; an item or the save point: one row
-    cmp #ID_LOWER
-    bcs .next               ; a slot of the plane: one row
+    bcc .next               ; an item, the save point, the bonfire: one row
     iny                     ; a person: the lower half is another object, on the row below, with x = 0: it is
     lda fid,x               ; drawn where the upper half put player 1. One of two spare slots, by colour
     and #LIT
@@ -407,6 +464,11 @@ BuildRows subroutine
     dex
     bne .slot
     rts
+
+LowerA:                     ; anywhere, the store, the cemetery, the square
+    .byte ID_LOWER, ID_BIGWHIP_LO, ID_GHOST_LO, ID_LOWER
+LowerB:
+    .byte ID_LOWER|LIT, ID_BIGFLUTE_LO|LIT, ID_GHOST_LO|LIT, ID_STATUE_LO|LIT
 
 HudPrep subroutine
     ldx #0
@@ -456,6 +518,80 @@ HudPrep subroutine
     rts
 
 ; ---- sound
+; The flute, on voice 1 while bit 0 of `face` is on: 32 notes of 16 frames. The place in the tune is the frame counter,
+; with bit 1 of `face` on top of it for the second half.
+FluteTick subroutine
+    lda face
+    lsr
+    bcc .off
+    ldx #MAX_INV-1
+.have
+    lda inv,x
+    and #$0F
+    cmp #ID_FLUTE
+    beq .play
+    dex
+    bpl .have
+    lda face                ; he has put it down
+    and #$FE
+    sta face
+.off
+    lda #0
+    sta AUDV1
+    rts
+.play
+    lda frame
+    bne .note
+    lda face                ; the counter came round: the other half of the tune
+    eor #2
+    sta face
+.note
+    lda face
+    and #2
+    asl
+    asl
+    asl
+    sta tmp
+    lda frame
+    lsr
+    lsr
+    lsr
+    lsr
+    ora tmp
+    tax
+    lda FluteTune,x
+    cmp #$FF
+    beq .off                ; a breath
+    ldx #4
+    cmp #$80
+    bcc .voice
+    ldx #12
+.voice
+    stx AUDC1
+    and #$1F
+    sta AUDF1
+    lda frame               ; the reed's wobble
+    and #4
+    clc
+    adc #3
+    sta AUDV1
+    rts
+
+; Phrygian dominant, on the notes the TIA has in tune. Bits 0-4 AUDF, bit 7: AUDC 12 instead of 4, $FF: silence.
+FN0 = $1F
+FN1 = $89
+FN2 = $18
+FN3 = $17
+FN4 = $86
+FN5 = $13
+FN6 = $11
+FN7 = $0F
+FluteTune:
+    .byte FN4, FN4, FN3, FN2, FN3, FN4, FN5, FN4
+    .byte FN3, FN2, FN1, FN2, FN0, FN0, FN0, $FF
+    .byte FN4, FN5, FN6, FN7, FN6, FN5, FN4, FN5
+    .byte FN3, FN2, FN1, FN2, FN1, FN0, FN0, $FF
+
 PlaySfx subroutine          ; A = effect; keeps X
     tay
     lda SfxC,y
@@ -481,11 +617,50 @@ SfxTick subroutine
 ; ---- the nightclub. Talk to the bartender: he says who the seller is (that person's colour changes). Talk to the
 ; seller: a beep, and the plane. Talk to anybody else: buzz, GAME OVER, back to the title.
 NpcTalk subroutine          ; `talk` = the id of what was touched, and its slot in the high nibble
+    lda room
+    sec
+    sbc #ROOM_VILLAGE
+    cmp #8
+    bcs .club
+    asl                     ; room * 6 + slot - 1: what this person says
+    sta tmp
+    asl
+    clc
+    adc tmp
+    sta tmp
     lda talk
-    sta tmp2
-    ldx #0
-    stx talk
-    and #$0F
+    clc
+    adc tmp
+    tax
+    lda VilTalk-1,x
+    beq .silent
+    sta msg
+    FAR DIALOG_BANK, DialogShow
+    lda msg
+    cmp #DLG_MAYOR
+    bne .said
+    inc msg                 ; he has a second page
+    FAR DIALOG_BANK, DialogShow
+.said
+    lda #0
+    sta AUDV0
+    FAR 2, CoinTalk
+    bcc .noCoin
+    FAR 1, CoinElsewhere
+    bcs .noCoin
+    FAR 2, CoinSpawn
+.noCoin
+    sta CXCLR
+.silent
+    lda #0
+    sta talk
+    rts
+.club
+    ldx talk
+    lda #0
+    sta talk
+    lda fid,x
+    and #$1F
     cmp #ID_BARTENDER
     beq .bartender
     cmp #ID_GUARD
@@ -525,10 +700,10 @@ NpcTalk subroutine          ; `talk` = the id of what was touched, and its slot 
     clc
     adc #ID_PATRON
     sta tmp                 ; his id
-    ldx #5
+    ldx #N_SLOTS
 .find
     lda fid,x
-    and #$0F
+    and #$1F
     cmp tmp
     bne .nextSlot
     lda fid,x
@@ -539,6 +714,15 @@ NpcTalk subroutine          ; `talk` = the id of what was touched, and its slot 
     bne .find
     sta CXCLR
     rts
+
+VilTalk:                    ; the village: 6 slots per room
+    ds 6, 0
+    .byte DLG_CURSE_TOWN, DLG_FORGET, DLG_DAMN, DLG_FORGET, DLG_DAMN, 0
+    .byte DLG_PRIEST, DLG_PRAY, DLG_REPENT, DLG_PRAY, DLG_REPENT, DLG_PRAY
+    .byte 0, DLG_COZY, DLG_AFRAID, DLG_COZY, DLG_AFRAID, 0
+    .byte DLG_MAYOR, DLG_EVIL, DLG_WHERE, 0, 0, 0
+    ds 12, 0
+    .byte 0, DLG_WELCOME, DLG_GOOD_PLACE, DLG_PEACE, 0, 0
 
 NpcFinish subroutine        ; the beep or the buzz is over
     lda room
@@ -567,10 +751,9 @@ NpcFinish subroutine        ; the beep or the buzz is over
     jmp EnterAt
 .advance                    ; the right person, the boat: the next room, and the game is saved there
     inc room
-    jsr EnterAt
     lda #1
     sta saveStep
-    rts
+    jmp EnterAt
 
 EnterAt subroutine          ; the player at the start of room `room`
     lda #76
@@ -579,18 +762,21 @@ EnterAt subroutine          ; the player at the start of room `room`
     bne .startX
     lda #29                 ; the plane: tile 3 of the bottom row (the middle one is a seat)
 .startX
+    ldy #152-PH
+    cpx #ROOM_VILLAGE
+    bne .start
+    ldy #72                 ; the village entrance: in the middle
+.start
     sta px
     sta opx
-    lda #152-PH
-    sta py
-    sta opy
+    sty py
+    sty opy
     lda #0
     sta shn
     sta blocked
     sta probe
-    jsr LoadRoom
     sta CXCLR
-    rts
+    jmp LoadRoom
 
 NewGame subroutine          ; defaults into RAM and into the key. Bank 0 drives, banks 1 and 7 do the parts.
     FAR 1, NewResetRam
@@ -611,7 +797,10 @@ NewGame subroutine          ; defaults into RAM and into the key. Bank 0 drives,
 
 LoadRoom subroutine         ; fixed objects and the world items of room `room` (the walls are tables the kernel reads)
     lda #0
-    ldx #5
+    sta talked
+    sta ghostT
+    sta tombs
+    ldx #N_SLOTS
 .clear
     sta fid,x
     dex

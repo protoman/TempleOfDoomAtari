@@ -23,6 +23,8 @@ DialogShow subroutine  ; message `msg` until fire is pressed (after 20 frames) a
     jsr DMsgSfx
     bit INPT4
     bpl .release
+    lda #0
+    sta dropR               ; it is also the HUD cursor's x: none, until the next HudPrep
     rts
 
 DMsgSfx subroutine           ; SfxTick of bank 0: the effect's frames count down, then the voice is turned off
@@ -60,6 +62,7 @@ DMessageTop subroutine       ; the first part of a 262 line frame of message `ms
     sta COLUBK
     sta VDELP0
     sta VDELP1
+    sta AUDV1
 .vblank
     lda INTIM
     bne .vblank

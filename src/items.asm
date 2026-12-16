@@ -100,7 +100,7 @@ DropItem subroutine         ; hold + down: put the selected item on the floor, w
 .rowOk
     sta dropR
 .try                        ; one floor object per row: the kernel only draws one
-    ldx #5
+    ldx #N_SLOTS
 .scan
     cpx iter
     beq .next
@@ -147,7 +147,7 @@ DropItem subroutine         ; hold + down: put the selected item on the floor, w
     rts
 
 Pickup subroutine           ; walking onto a floor object: take it, or touch the checkpoint
-    ldx #5
+    ldx #N_SLOTS
 .slot
     lda fid,x
     bne .live
@@ -166,7 +166,7 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
     bpl .touch
     ; Dropped or just saved (bit 7): not live until you have stepped off it.
     lda fid,x
-    and #$0F
+    and #$1F
     cmp #ID_CHECK
     beq .distance           ; only the save point wants more than a step off
     bit CXPPMM              ; a dropped item, or a person: armed again as soon as no pixel of him touches an object
@@ -210,11 +210,9 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
     bcs .nextJ
     ldy #7                  ; reach: the glyph's row of 8 against any of the player's PH lines
     lda fid,x
-    and #$0F
+    and #$1F
     cmp #ID_BARTENDER
     bcc .reach
-    cmp #ID_LOWER
-    bcs .reach
     ldy #15                 ; a person (and the guard) is two rows tall
 .reach
     sty tmp
@@ -236,9 +234,15 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
     jmp .next
 .inY
     lda fid,x               ; touching it
-    and #$0F
+    and #$1F
     cmp #ID_CHECK
+    bne .notCheck
+    ldy room
+    cpy #ROOM_TESTROOM
     beq .check
+    jmp .next               ; the bonfire
+.notCheck
+    cmp #ID_BARTENDER
     bcs .notItem
     ldy nInv
     cpy #MAX_INV
@@ -252,15 +256,14 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
     jsr PlaySfx2
     jmp .next
 .notItem
+    cmp #ID_GHOST           ; the ghost and the store's goods do their own thing
+    beq .next
+    cmp #ID_BIGWHIP
+    beq .next
+    cmp #ID_BIGFLUTE
+    beq .next
 .person                     ; a dialog: handled at the frame boundary (Overscan), disarmed until he walks away
-    sta tmp                 ; talk = the id, and the slot of the object in the high nibble
-    txa
-    asl
-    asl
-    asl
-    asl
-    ora tmp
-    sta talk
+    stx talk                ; talk = the slot
     lda fid,x
     ora #$80
     sta fid,x
@@ -280,12 +283,10 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
 
 Spend subroutine            ; a single-use item was used: out of the inventory, and back where it came from
     ldx sel
-    lda inv,x
-    and #$70
-    cmp #$70
+    ldy inv,x
+    lda ItemSingle-1,y
     beq .rts                ; never used up
-    lda inv,x
-    and #$0F
+    tya
     sec
     sbc #1
     asl
@@ -310,6 +311,8 @@ Spend subroutine            ; a single-use item was used: out of the inventory, 
 
 HomeTab2:
     ITEM_TABLE
+ItemSingle:                 ; by item id: 1 = one use and it is gone
+    .byte 1, 0, 1, 0, 1, 0
 
 UseItem subroutine
     lda nInv
@@ -318,7 +321,7 @@ UseItem subroutine
 .have
     ldx sel
     lda inv,x
-    and #$0F
+    and #$1F
     cmp #ID_KEY
     beq .key
     cmp #ID_WHIP
@@ -327,8 +330,29 @@ UseItem subroutine
     beq .torch
     cmp #ID_REVOLVER
     beq .gun
+    cmp #ID_COIN
+    beq .coin
+    cmp #ID_FLUTE
+    beq .flute
     lda #SFX_OK
     jmp PlaySfx2
+.flute                      ; starts the tune, from its first note, or stops it
+    lda face
+    lsr
+    bcs .fluteOff
+    lda #0
+    sta frame               ; FluteTick sees 0 and flips bit 1: from 1 to the first half
+    lda face
+    ora #3
+    sta face
+    rts
+.fluteOff
+    lda face
+    and #$FE
+    sta face
+    rts
+.coin
+    jmp UseCoin
 .whip                       ; a short throw, left or right the way he faces, that comes back (a boomerang)
     lda shn
     bne .no                 ; one shot at a time
@@ -376,6 +400,51 @@ UseItem subroutine
     lda #1
     sta gate                ; the kernel then reads the room's open-gate tables
     jsr Spend               ; one use: the key is gone
+    lda #SFX_OK
+    jmp PlaySfx2
+.no
+    lda #SFX_NO
+    jmp PlaySfx2
+
+UseCoin subroutine          ; in the store, touching one of the two things for sale: the coin becomes that
+    lda room
+    cmp #ROOM_STORE
+    bne .no
+    ldx #ID_WHIP
+    lda py
+    sec
+    sbc #19                 ; the whip: rows 4-5
+    cmp #28
+    bcs .flute
+    lda px
+    sec
+    sbc #27
+    cmp #27
+    bcc .buy
+.flute
+    ldx #ID_FLUTE
+    lda py
+    sec
+    sbc #91                 ; the flute: rows 13-14
+    cmp #28
+    bcs .no
+    lda px
+    sec
+    sbc #107
+    cmp #27
+    bcs .no
+.buy
+    stx tmp
+    ldy #MAX_INV-1
+.own
+    lda inv,y
+    cmp tmp
+    beq .no                 ; he has one already
+    dey
+    bpl .own
+    ldy sel
+    txa
+    sta inv,y
     lda #SFX_OK
     jmp PlaySfx2
 .no
@@ -570,7 +639,7 @@ FreeSlot subroutine         ; X = first free floor slot, 0 if all five are taken
     lda fid,x
     beq .rts
     inx
-    cpx #6
+    cpx #N_SLOTS+1
     bcc .look
     ldx #0
 .rts
@@ -888,3 +957,408 @@ MazeStep subroutine
     lda #NPC_WRONG
     sta npcWho
     rts
+
+; ==============================================================================
+; Mayapore village: rooms ROOM_VILLAGE .. +7, two rows of four. Walking out of an exit changes `room` and puts him at the
+; opposite side (bank 0 then loads the room). The walls decide where the exits are: the edges can only be reached there.
+; ==============================================================================
+VillageStep subroutine
+    lda room
+    cmp #ROOM_CEMETERY
+    bne .doors
+    jsr Cemetery
+.doors
+    ; ---- the exits are just as big as he needs: pushing against the wall next to one slides him into it
+    lda blocked
+    and #BTN_LEFT|BTN_RIGHT
+    beq .vertical
+    lda px
+    sec
+    sbc #16
+    cmp #124
+    bcc .vertical           ; not near a side
+    lda py
+    sec
+    sbc #60
+    cmp #25
+    bcs .vertical           ; not near the gap
+    lda py
+    cmp #72
+    beq .vertical
+    bcc .nudgeDown
+    dec py
+    jmp .freeLR
+.nudgeDown
+    inc py
+.freeLR
+    lda blocked
+    and #~(BTN_LEFT|BTN_RIGHT)
+    sta blocked
+.vertical
+    lda blocked
+    and #BTN_UP|BTN_DOWN
+    beq .exits
+    lda py
+    sec
+    sbc #16
+    cmp #113
+    bcc .exits              ; not near the top or the bottom
+    lda px
+    sec
+    sbc #66
+    cmp #23
+    bcs .exits
+    lda px
+    cmp #77
+    beq .exits
+    bcc .nudgeRight
+    dec px
+    jmp .freeUD
+.nudgeRight
+    inc px
+.freeUD
+    lda blocked
+    and #~(BTN_UP|BTN_DOWN)
+    sta blocked
+.exits
+    lda py
+    beq .up
+    cmp #143
+    bcs .down
+    lda room
+    sec
+    sbc #ROOM_VILLAGE
+    tax
+    lda px
+    cmp #6                  ; (before the edge itself: facing left, x below 5 cannot be drawn)
+    bcc .leftSide
+    cmp #152
+    bcc .walkJ
+    lda VilExits,x
+    and #BTN_RIGHT
+    bne .right
+.walkJ
+    jmp .walk
+.leftSide
+    lda VilExits,x
+    and #BTN_LEFT
+    bne .left
+    lda #6                  ; no way out on this side
+    sta px
+    sta opx
+    jmp .walk
+.up
+    lda room
+    sec
+    sbc #4
+    ldx #77
+    ldy #134
+    bne .go
+.down
+    lda room
+    clc
+    adc #4
+    ldx #77
+    ldy #4
+    bne .go
+.left
+    lda room
+    sec
+    sbc #1
+    ldx #147
+    ldy #72
+    bne .go
+.right
+    lda room
+    clc
+    adc #1
+    ldx #9
+    ldy #72
+.go
+    sta room
+    stx px
+    stx opx
+    sty py
+    sty opy
+    lda #0
+    sta blocked
+    sta probe
+    sta shn
+    sta talk
+    rts
+    ; ---- the people who walk: the priest, and everybody in the common house. Bit 4 of the object = going left
+.walk
+    lda frame
+    and #3
+    bne .rts
+    ldx #N_SLOTS
+.slot
+    lda fid,x
+    and #$1F
+    beq .next
+    cmp #ID_PRIEST
+    beq .walker
+    ldy room
+    cpy #ROOM_COMMON
+    bne .next
+    cmp #ID_BONFIRE
+    beq .next
+.walker
+    lda fid,x
+    and #$20
+    bne .goLeft
+    inc fx,x
+    lda fx,x
+    cmp #116
+    bcc .next
+    bcs .turn
+.goLeft
+    dec fx,x
+    lda fx,x
+    cmp #11
+    bcs .next
+.turn
+    lda fid,x
+    eor #$20
+    sta fid,x
+.next
+    dex
+    bne .slot
+.rts
+    rts
+
+VilExits:                   ; the side exits, by room of the zone
+    .byte BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT, BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT
+
+; ---- the coin: everybody in a village room talked to, in one visit, and it appears (unless there is one already)
+CoinTalk subroutine         ; after a dialog; `talk` still says who. C=1: everybody has been heard and no coin is here
+    ldx talk
+    lda #0
+    sec
+.bit
+    rol
+    dex
+    bne .bit
+    ora talked
+    sta talked
+    lda room
+    sec
+    sbc #ROOM_VILLAGE
+    tax
+    lda CoinWho,x
+    beq .no
+    and talked
+    cmp CoinWho,x
+    bne .no
+    ldx #MAX_INV-1
+.inv
+    lda inv,x
+    and #$1F
+    cmp #ID_COIN
+    beq .no
+    dex
+    bpl .inv
+    ldx #N_SLOTS
+.floor
+    lda fid,x
+    and #$1F
+    cmp #ID_COIN
+    beq .no
+    dex
+    bne .floor
+    sec
+    rts
+.no
+    clc
+    rts
+
+CoinSpawn subroutine
+    jsr FreeSlot
+    cpx #0
+    beq .rts
+    lda #ID_COIN|$80
+    sta fid,x
+    lda #76-BIAS
+    sta fx,x
+    lda room
+    sec
+    sbc #ROOM_VILLAGE
+    tay
+    lda CoinRow,y
+    sta fr,x
+    lda #0
+    sta talked
+    lda #SFX_OK
+    jmp PlaySfx2
+.rts
+    rts
+
+CoinWho:                    ; by room of the zone: the slots that are people
+    .byte 0, %011111, %111111, %011110, %000111, 0, 0, %001110
+CoinRow:                    ; and the free row the coin appears in
+    .byte 0, 17, 9, 11, 10, 0, 0, 18
+
+; ---- the cemetery. Walking into a tomb checks it (once per visit); about every other one has a ghost in it. He is
+; slot 1: ghostT frames of blinking where he appeared, harmless, and then he comes after the player.
+Cemetery subroutine
+    lda fid+1
+    and #$1F
+    cmp #ID_GHOST
+    beq .ghost
+    lda blocked
+    beq .rts
+    lda buttons
+    and #$F0
+    beq .rts
+    ; which tomb is he against, if any: two bands of four
+    ldy #0
+    lda py
+    sec
+    sbc #13
+    cmp #39                 ; py 13..51: the upper tombs, lines 32..47
+    bcc .band
+    ldy #4
+    lda py
+    sec
+    sbc #93
+    cmp #39                 ; py 93..131: the lower ones, lines 112..127
+    bcs .rts
+.band
+    ldx #3
+.col
+    lda px
+    sec
+    sbc TombX,x
+    clc
+    adc #PW+2
+    cmp #12+PW+4
+    bcc .found
+    dex
+    bpl .col
+.rts
+    rts
+.found
+    stx tmp
+    tya
+    clc
+    adc tmp
+    tax
+    lda TombBit,x
+    and tombs
+    bne .rts                ; this one has been checked
+    lda TombBit,x
+    ora tombs
+    sta tombs
+    lda frame               ; a coin toss (frame and px alone move together while he walks at the tomb)
+    lsr
+    lsr
+    eor frame
+    eor INTIM
+    eor tombs
+    lsr
+    bcs .empty
+    lda #ID_GHOST|$80
+    sta fid+1
+    lda tmp
+    tay
+    lda TombX,y
+    clc
+    adc #2-BIAS
+    sta fx+1
+    lda #7
+    cpx #4
+    bcc .row
+    lda #11
+.row
+    sta fr+1
+    lda #90                 ; a second and a half
+    sta ghostT
+    lda #SFX_USE
+    jmp PlaySfx2
+.empty
+    lda #SFX_NO
+    jmp PlaySfx2
+
+.ghost
+    lda ghostT
+    beq .chase
+    dec ghostT
+    lda ghostT
+    and #8
+    asl
+    asl
+    asl                     ; LIT every other 8 frames: the dark colour
+    ora #ID_GHOST|$80
+    sta fid+1
+    rts
+.chase
+    lda #ID_GHOST|$80
+    sta fid+1
+    lda px                  ; where he hunts: the player, but he cannot be drawn further left than 28
+    cmp #28
+    bcs .target
+    lda #28
+.target
+    sta tmp2
+    lda fx+1
+    clc
+    adc #BIAS
+    sta tmp                 ; his x
+    sec
+    sbc tmp2
+    clc
+    adc #5
+    cmp #11
+    bcs .move               ; not within reach across
+    lda fr+1
+    asl
+    asl
+    asl
+    sec
+    sbc py
+    clc
+    adc #11
+    cmp #23
+    bcs .move               ; nor up or down
+    lda #SFX_WRONG
+    jsr PlaySfx2
+    lda #NPC_WRONG
+    sta npcWho              ; the buzz, and then the room starts again (NpcFinish)
+    rts
+.move
+    lda frame
+    and #1
+    bne .done
+    lda tmp2
+    cmp tmp
+    beq .vert
+    bcc .left
+    inc fx+1
+    bne .vert
+.left
+    lda fx+1
+    cmp #5
+    bcc .vert
+    dec fx+1
+.vert
+    lda frame
+    and #15
+    bne .done
+    lda py
+    lsr
+    lsr
+    lsr
+    cmp fr+1
+    beq .done
+    bcc .up
+    inc fr+1
+    rts
+.up
+    dec fr+1
+.done
+    rts
+
+TombX:
+    .byte 16, 48, 100, 132
+TombBit:
+    .byte 1, 2, 4, 8, 16, 32, 64, 128

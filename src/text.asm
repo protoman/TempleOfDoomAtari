@@ -129,6 +129,7 @@ MessageTop subroutine       ; the first part of a 262 line frame of message `msg
     sta COLUBK
     sta VDELP0
     sta VDELP1
+    sta AUDV1
 .vblank
     lda INTIM
     bne .vblank
@@ -258,11 +259,13 @@ Blank subroutine            ; X lines of nothing
 
     include "../gen/text.inc"
 
-TxLo:   .byte 0, <TxPassword, <TxStart, 0, <TxSaved, <TxTitle1, <TxTitle2, <TxCopy1, <TxCopy2, <TxGameOver, <TxPressFire
-TxHi:   .byte 0, >TxPassword, >TxStart, 0, >TxSaved, >TxTitle1, >TxTitle2, >TxCopy1, >TxCopy2, >TxGameOver, >TxPressFire
+TxLo:   .byte 0, <TxPassword, <TxStart, 0, <TxSaved, <TxTitle1, <TxTitle2, <TxCopy1, <TxCopy2, <TxGameOver, <TxPressFire, <TxNewGame, <TxContinue
+TxHi:   .byte 0, >TxPassword, >TxStart, 0, >TxSaved, >TxTitle1, >TxTitle2, >TxCopy1, >TxCopy2, >TxGameOver, >TxPressFire, >TxNewGame, >TxContinue
 TX_PASSWORD = 1
 TX_START    = 2
 TX_FIRE     = 10
+TX_NEWGAME  = 11
+TX_CONTINUE = 12
 
 ;              (none) PW    SAVED OVER
 ; INTIM value at which the text starts: 227 - lines*76/64, so the text sits where Blank put it

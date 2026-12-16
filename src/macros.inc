@@ -33,7 +33,7 @@
         lda fx,x
         sta nCurX
         lda fid,x
-        and #$4F                ; glyph of that item id (the glyph ignores bit 6, LIT: it only changes the colour)
+        and #$5F                ; glyph of that item id (the glyph ignores bit 6, LIT: it only changes the colour)
         sta nId
         asl
         asl
@@ -48,10 +48,12 @@
 
 
     MAC ITEM_TABLE          ; where each item lives when nobody has moved it: id | uses << 4 (1 = single use, 7 = never used up),
-        .byte ID_KEY      | 1<<4, ROOM_TESTROOM, 100-BIAS, 14   ; room, screen x - BIAS, row. In every bank that needs it.
-        .byte ID_WHIP     | 7<<4, ROOM_TESTROOM,  32-BIAS, 11
-        .byte ID_TORCH    | 1<<4, ROOM_TESTROOM, 120-BIAS,  6
-        .byte ID_REVOLVER | 7<<4, ROOM_TESTROOM, 130-BIAS,  3
+        .byte ID_KEY           , ROOM_TESTROOM, 100-BIAS, 14   ; room, screen x - BIAS, row. In every bank that needs it.
+        .byte ID_WHIP          , ROOM_TESTROOM,  32-BIAS, 11
+        .byte ID_TORCH         , ROOM_TESTROOM, 120-BIAS,  6
+        .byte ID_REVOLVER      , ROOM_TESTROOM, 130-BIAS,  3
+        .byte ID_COIN          , $FF,             0,       0   ; the coin lives nowhere: it is earned
+        .byte ID_FLUTE         , $FF,             0,       0   ; bought in the store
     ENDM
 
     MAC FAR                 ; FAR bank, routine: call it in another bank. Result flags are kept (carry).

@@ -14,14 +14,12 @@ nId         ds 1        ; item id of the next row's object (its colour), copied 
 curId       ds 1
 row         ds 1        ; room row 0..19 being drawn
 row8        ds 1        ; row * 8
-hrow        ds 1        ; HUD glyph line
+hrow        = row       ; HUD glyph line: the room's rows are done by then
 tmp         ds 1
 tmp2        ds 1
 mptr        = tmp       ; the shot's pattern pointer (tmp, tmp2): set last in the vblank, used by the room lines only
 rowItem     ds 21       ; per room row: floor slot drawn there, 0 = none (+1 spare)
 rowG        ds 1        ; row + base of this room's tables (see VariantBase): what the kernel indexes the playfield with
-ulX         ds 1        ; HUD cursor (the ball) x under the selected slot, 0 = none
-ulCol       ds 1
 
 ; ---- game
 frame       ds 1
@@ -41,10 +39,10 @@ sel         ds 1        ; selected inventory slot
 nInv        ds 1
 inv         ds MAX_INV  ; carried items, 0 = empty. Bits 0-3 id, 4-6 uses left (7 = no limit)
 room        ds 1
-; floor objects of the room you are in, slots 1-5 (slot 0 is never used: it reads as "no item")
-fid         ds 8        ; as inv, bit 7: just dropped, not pickable until you step off it. 0 = free. Slots 6-7: the lower halves
-fx          ds 8        ; screen x minus BIAS, so that 0 can mean "no item".   of people (BuildRows fills them)
-fr0         ds 5        ; room row, slots 1-5
+; floor objects of the room you are in, slots 1-7 (slot 0 is never used: it reads as "no item")
+fid         ds 10       ; as inv, bit 7: just dropped, not pickable until you step off it. 0 = free. Slots 8-9: the lower halves
+fx          ds 10       ; screen x minus BIAS, so that 0 can mean "no item".   of people (BuildRows fills them)
+fr0         ds 7        ; room row, slots 1-7
 fr          = fr0-1     ; (slot 0 has none: it never draws)
 gate        ds 1
 torch       ds 1
@@ -53,7 +51,10 @@ noKey       ds 1        ; 1: no SaveKey in the right port. Passwords instead of 
 talk        ds 1        ; the id of the person he just touched, until the frame boundary handles it (Overscan)
 mk          ds 5        ; the plane: its 4 slot rows, index 1-4 (0 stays 0 = no marker). Bit 1 = left marker closed, bit 2 = right
 gst         ds 1        ; the plane: the guard's move. Bits 0-3 frames left, bits 4-5 direction (right, left, up, down)
+ghostT      = mk+3      ; the cemetery: frames left of the ghost's blinking
+tombs       = mk+4      ; and which tombs have been checked
 mazeSeq     = mk+1      ; the maze: the four ways out, 2 bits each, first one lowest (0 up, 1 down, 2 left, 3 right)
+talked      = mk+2      ; the village: who he has talked to since he came in, bit k-1 = slot k
 mazeStep    = mk+2      ; and how many of them have been taken
 npcWho      ds 1        ; the nightclub: which patron (0-3) is the right one; bit 7 = the bartender has pointed him out
 shx         ds 1        ; the shot (missile 0): x of its left edge
@@ -65,6 +66,8 @@ msg         ds 1        ; the message on screen while a message is up (the I2C c
 iter        ds 1
 dropR       ds 1
 saveStep    ds 1        ; 0 = nothing to save, else the next step of a checkpoint save (1-4 items, 5 inventory, 6 header)
+ulX         = dropR     ; HUD cursor (the ball) x under the selected slot, 0 = none. Set by HudPrep, read by the kernel:
+ulCol       = iter      ; both are scratch everywhere else
 grace       ds 1        ; frames after boot during which RESET is ignored (Stella presses it at launch)
 
     echo "RAM used:", (. - $80)d, "bytes, stack room:", ($100 - .)d

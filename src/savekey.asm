@@ -25,7 +25,7 @@ SK_HDR      = SK_BASE
 SK_INV      = SK_BASE+8
 SK_ITEMS    = SK_BASE+16
 SK_VER      = 3        ; 3: the rooms changed (nightclub first, the old room is the plane): an older save is not read
-N_ITEMS     = 4
+N_ITEMS     = 6
 ROOM_INV    = $FE
 ROOM_GONE   = $FF
 
@@ -33,7 +33,7 @@ ROOM_GONE   = $FF
 SkBuf       = icon      ; 8 bytes
 SkB         = row
 SkT         = row8
-SkL         = hrow
+SkL         = curId
 SkN         = curX
 
 SkStart subroutine
@@ -281,10 +281,10 @@ FlushOne subroutine         ; write back the world entry of item `iter`
     cmp #ROOM_INV
     bne .next
 .mine
-    ldx #5
+    ldx #N_SLOTS
 .floor
     lda fid,x
-    and #$0F
+    and #$1F
     cmp iter
     beq .onFloor
     dex
@@ -292,7 +292,7 @@ FlushOne subroutine         ; write back the world entry of item `iter`
     ldx #MAX_INV-1
 .carried
     lda inv,x
-    and #$0F
+    and #$1F
     cmp iter
     beq .inInv
     dex
@@ -386,6 +386,43 @@ LoadGame subroutine          ; RAM state from the key (room, position, flags, in
     lda SWCHB
     and #2
     beq .new
+    jsr SkHasSave
+    bcs .new
+    lda SkBuf+3
+    sta room
+    lda SkBuf+4
+    sta px
+    lda SkBuf+5
+    sta py
+    lda SkBuf+6
+    and #1
+    sta gate
+    lda SkBuf+6
+    lsr
+    and #1
+    sta torch
+    lda #>SK_INV
+    ldx #<SK_INV
+    ldy #MAX_INV
+    jsr SkGet
+    bcs .new
+    ldx #MAX_INV-1
+.inv
+    lda SkBuf,x
+    and #$0F                ; (older saves have a use count in the high bits)
+    sta inv,x
+    beq .empty
+    inc nInv
+.empty
+    dex
+    bpl .inv
+    clc
+    rts
+.new
+    sec
+    rts
+
+SkHasSave subroutine        ; C=0: the key holds a valid save, its header is in SkBuf
     lda #>SK_HDR
     ldx #<SK_HDR
     ldy #8
@@ -408,37 +445,90 @@ LoadGame subroutine          ; RAM state from the key (room, position, flags, in
     bpl .sum
     cmp SkBuf+7
     bne .new
-    lda SkBuf+3
-    sta room
-    lda SkBuf+4
-    sta px
-    lda SkBuf+5
-    sta py
-    lda SkBuf+6
-    and #1
-    sta gate
-    lda SkBuf+6
-    lsr
-    and #1
-    sta torch
-    lda #>SK_INV
-    ldx #<SK_INV
-    ldy #MAX_INV
-    jsr SkGet
-    bcs .new
-    ldx #MAX_INV-1
-.inv
-    lda SkBuf,x
-    sta inv,x
-    beq .empty
-    inc nInv
-.empty
-    dex
-    bpl .inv
     clc
     rts
 .new
     sec
+    rts
+
+CoinElsewhere subroutine    ; C=1: the key says the coin is lying in another room
+    lda noKey
+    bne .no
+    lda #ID_COIN
+    sta iter
+    jsr EntryAddr
+    ldy #4
+    jsr SkGet
+    bcs .no
+    lda SkBuf+1
+    cmp room
+    beq .no
+    cmp #N_ROOMS            ; carried, gone
+    bcs .no
+    sec
+    rts
+.no
+    clc
+    rts
+
+; Leaving a room of a zone: if the coin was dropped or picked up here, the key has to know. Writes only on a change.
+FlushCoin subroutine
+    lda noKey
+    bne .rts
+    lda #ID_COIN
+    sta iter
+    jsr EntryAddr
+    ldy #4
+    jsr SkGet
+    bcs .rts
+    ldx #N_SLOTS
+.floor
+    lda fid,x
+    and #$1F
+    cmp #ID_COIN
+    beq .here
+    dex
+    bne .floor
+    ldx #MAX_INV-1
+.inv
+    lda inv,x
+    and #$1F
+    cmp #ID_COIN
+    beq .carried
+    dex
+    bpl .inv
+    lda SkBuf+1             ; neither: it matters only if the key still has it here or with him
+    cmp room
+    beq .write
+    cmp #ROOM_INV
+    beq .write
+.rts
+    rts
+.carried
+    lda SkBuf+1
+    cmp #ROOM_INV
+    beq .rts
+    bne .write
+.here
+    lda SkBuf+1
+    cmp room
+    bne .write
+    lda SkBuf+2
+    cmp fx,x
+    bne .write
+    lda SkBuf+3
+    cmp fr,x
+    beq .rts
+.write
+    jsr FlushOne
+    jsr .wait
+    jsr SaveInv
+.wait                       ; the EEPROM takes 5 ms over a write, and the next thing is a read
+    lda #100
+    sta TIM64T
+.spin
+    lda INTIM
+    bne .spin
     rts
 
 ; The floor slots of room `room` from the world items in the key. (Fixed objects and the walls: bank 7.)
@@ -449,7 +539,7 @@ LoadItems subroutine        ; the items lying in room `room`, into free floor sl
     ldx #MAX_INV-1
 .carried
     lda inv,x
-    and #$0F
+    and #$1F
     cmp iter
     beq .next
     dex
@@ -489,7 +579,7 @@ LoadItems subroutine        ; the items lying in room `room`, into free floor sl
     cpx #0
     beq .next
     lda SkBuf
-    and #$7F
+    and #$0F
     sta fid,x
     lda SkBuf+2
     sta fx,x
@@ -511,7 +601,7 @@ SkFreeSlot subroutine         ; X = first free floor slot, 0 if all five are tak
     lda fid,x
     beq .rts
     inx
-    cpx #6
+    cpx #N_SLOTS+1
     bcc .look
     ldx #0
 .rts

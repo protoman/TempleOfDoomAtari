@@ -21,6 +21,33 @@ StaticObjs:
     .byte ROOM_NIGHTCLUB, ID_PATRON+1,   118-BIAS,  9
     .byte ROOM_NIGHTCLUB, ID_PATRON+2,    34-BIAS, 12
     .byte ROOM_NIGHTCLUB, ID_PATRON+3,   118-BIAS, 14
+    ; Mayapore. The order within a room is the slot order: VilTalk in game.asm says what each slot says. $20 = walks left first
+    .byte ROOM_BAR, ID_BARTENDER,        128-BIAS,  3
+    .byte ROOM_BAR, ID_PATRON,            34-BIAS,  7
+    .byte ROOM_BAR, ID_PATRON+1,         118-BIAS,  9
+    .byte ROOM_BAR, ID_PATRON+2,          34-BIAS, 12
+    .byte ROOM_BAR, ID_PATRON+3,         118-BIAS, 14
+    .byte ROOM_TEMPLE, ID_PRIEST,         88-BIAS,  1
+    .byte ROOM_TEMPLE, ID_PATRON,         80-BIAS,  6
+    .byte ROOM_TEMPLE, ID_PATRON+1,       34-BIAS, 11
+    .byte ROOM_TEMPLE, ID_PATRON+2,       72-BIAS, 13
+    .byte ROOM_TEMPLE, ID_PATRON+3,      120-BIAS, 15
+    .byte ROOM_TEMPLE, ID_PATRON,         44-BIAS, 17
+    .byte ROOM_COMMON, ID_BONFIRE,        76-BIAS,  9
+    .byte ROOM_COMMON, ID_PATRON,         44-BIAS,  3
+    .byte ROOM_COMMON, ID_PATRON+1+$20,  116-BIAS,  6
+    .byte ROOM_COMMON, ID_PATRON+2,       60-BIAS, 12
+    .byte ROOM_COMMON, ID_PATRON+3+$20,  100-BIAS, 15
+    .byte ROOM_MAYOR, ID_MAYOR,           76-BIAS,  4
+    .byte ROOM_MAYOR, ID_PATRON,          40-BIAS, 12
+    .byte ROOM_MAYOR, ID_PATRON+2,       112-BIAS, 15
+    .byte ROOM_STORE, ID_BIGWHIP,          32-BIAS,  4
+    .byte ROOM_STORE, ID_BIGFLUTE|LIT,    112-BIAS, 13
+    ; the square: the statue (LIT: the other lower half) and three citizens
+    .byte ROOM_SQUARE, ID_STATUE|LIT,      76-BIAS,  8
+    .byte ROOM_SQUARE, ID_PATRON,          40-BIAS,  2
+    .byte ROOM_SQUARE, ID_PATRON+1,       116-BIAS, 14
+    .byte ROOM_SQUARE, ID_PATRON+3,        40-BIAS, 16
     .byte $FF
 
 CopyDefault subroutine      ; the new-game entry of item `iter` (1..) -> SkBuf[0..3]
@@ -53,9 +80,9 @@ LoadStatic subroutine       ; the fixed objects of room `room` into free floor s
     lda fid,x
     beq .free
     inx
-    cpx #6
+    cpx #N_SLOTS+1
     bcc .look
-    bcs .skip               ; all five slots taken
+    bcs .skip               ; all slots taken
 .free
     lda StaticObjs+1,y
     ora #$80                ; loaded unarmed: you may be standing on it (a save was just loaded)
