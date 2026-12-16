@@ -50,6 +50,13 @@ ColdStart subroutine
     sta CXCLR
 
 MainLoop subroutine
+    lda room
+    cmp #ROOM_RIVER
+    bne .frame
+    lda saveStep
+    bne .frame              ; getting here is saved first
+    jmp RiverRoom
+.frame
     lda #2
     sta VSYNC
     sta WSYNC
@@ -98,10 +105,24 @@ Overscan subroutine         ; entered on the first line below the picture, VBLAN
 .noSave
     lda npcWho
     and #NPC_PENDING        ; the answer was given: the beep plays to its end, and then the screen changes
-    beq MainLoop
+    beq .next
     lda sfxT
-    bne MainLoop
+    bne .next
     jsr NpcFinish
+.next
+    jmp MainLoop
+
+RiverRoom subroutine        ; the river runs its own frames until it is won or RESET
+    FAR 3, River
+    bcc .won
+    jmp ColdStart
+.won
+    lda #NPC_RIGHT
+    sta npcWho
+    jsr NpcFinish           ; the next room, saved
+    jsr BuildRows
+    jsr HudPrep
+    sta CXCLR
     jmp MainLoop
 
 ; ------------------------------------------------------------------ vertical blank
