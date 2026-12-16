@@ -1,7 +1,17 @@
 # Temple of Fate 2600
 
 Sequel idea to *Raiders of the Lost Ark* for the Atari 2600: item based puzzles, one controller.
-32K ROM, F4 bankswitching (8 banks, only bank 0 used so far), NTSC.
+32K ROM, F4 bankswitching, NTSC. Code is in the first banks, the maps and object data in the last ones:
+
+| Bank | Contents |
+|---|---|
+| 0 | boot, frame loop, game logic |
+| 1 | SaveKey, passwords, text screens, title |
+| 2 | items and weapons, the plane and maze logic |
+| 3 | the river mini-game (its own kernel) |
+| 4, 5 | free |
+| 6 | the room display: kernel, sprites and the wall maps it draws |
+| 7 | item and object data |
 
 This is the skeleton: one room, a player, four items to pick up and use.
 

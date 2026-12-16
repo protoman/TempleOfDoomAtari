@@ -93,6 +93,7 @@ SFX_NO      = 4
 SFX_DROP    = 5
 SFX_WRONG   = 6
 
+DISPLAY_BANK = 6        ; the room kernel and the wall maps (display.asm)
 HOMESPOT    = $FFF4     ; reading it selects bank 0
 FARCALL     = $FFE6     ; X = bank, farVec = routine (ends with RTS), see STUB
 FARJMP      = $FFF0
@@ -121,7 +122,6 @@ farVec      = nIptr     ; dead outside the picture and the vblank
     seg code
     BANK 0
     include "game.asm"
-    include "kernel.asm"
     include "data.asm"
     echo "bank 0 ends at", .
     IF . > $FFE0
@@ -155,7 +155,12 @@ farVec      = nIptr     ; dead outside the picture and the vblank
     STUB 4
     BANK 5
     STUB 5
-    BANK 6
+    BANK 6                  ; the room display and the wall maps
+    include "display.asm"
+    echo "bank 6 ends at", .
+    IF . > $FFE0
+        ERR "bank 6 is full"
+    ENDIF
     STUB 6
     BANK 7
     include "data7.asm"

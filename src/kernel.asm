@@ -207,7 +207,9 @@ Line3
     sta WSYNC               ; first line below the picture
     lda #2
     sta VBLANK
-    jmp Overscan
+    lda #T_OVER             ; the overscan's timer starts here: the way back to bank 0 takes a while
+    sta TIM64T
+    rts                     ; back to bank 0 (MainLoop), which goes on with the overscan
 
 ; ------------------------------------------------------------------ positioning
 ; Each of these loops must not cross a page: a taken branch across one costs a cycle.

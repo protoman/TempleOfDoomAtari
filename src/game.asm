@@ -66,15 +66,13 @@ MainLoop subroutine
     sta VSYNC
     lda #T_VBLANK
     sta TIM64T
-    jsr VBlankWork
-.wait
-    lda INTIM
-    bne .wait
-    jmp Kernel
+    FAR DISPLAY_BANK, Display   ; vblank setup and the whole picture
+    jmp OverscanTimed
 
 Overscan subroutine         ; entered on the first line below the picture, VBLANK on
     lda #T_OVER
     sta TIM64T
+OverscanTimed               ; (the display has started the timer itself)
     jsr Logic
 .wait
     lda INTIM
@@ -124,140 +122,6 @@ RiverRoom subroutine        ; the river runs its own frames until it is won or R
     jsr HudPrep
     sta CXCLR
     jmp MainLoop
-
-; ------------------------------------------------------------------ vertical blank
-VBlankWork subroutine
-    ldx torch
-    lda ColPF,x
-    sta COLUPF
-    lda ColBG,x
-    sta COLUBK
-    lda won
-    beq .notWon
-    lda frame
-    sta COLUBK
-.notWon
-    lda #COL_PLAYER
-    sta COLUP0
-    lda #COL_ITEM
-    sta COLUP1
-    lda #0
-    sta NUSIZ1
-    lda #SHOT_W
-    sta NUSIZ0              ; player 0 single, missile 0 as wide as the shot
-    lda #0
-    sta VDELP0
-    sta VDELP1
-    sta ENAM0
-    sta ENAM1
-    sta ENABL
-    sta GRP0
-    sta GRP1
-    sta PF0
-    sta PF1
-    sta PF2
-    lda #1
-    sta CTRLPF              ; reflected playfield
-    lda face
-    sta REFP0
-    ldx #2                  ; stand, unless he stepped this frame
-    lda moving
-    beq .frame
-    ldx #0                  ; else walk A / walk B
-    lda frame               ; every 8 frames of walking
-    and #8
-    beq .frame
-    ldx #1
-.frame
-    lda PlayerLo,x
-    sec
-    sbc py
-    sta pptr
-    lda PlayerHi,x
-    sbc #0
-    sta pptr+1
-    lda face
-    and #8
-    beq .right
-    lda px
-    sec
-    sbc #8-PW               ; mirrored: the sprite's empty columns are on its left now
-    jmp .place
-.right
-    lda px
-.place
-    ldx #0
-    jsr PosObj
-    lda shx
-    ldx shn
-    bne .mx
-    lda #HUD_X              ; no shot: any x in range (PosObj's divide loop must not run away)
-.mx
-    clc
-    adc #CURADJ             ; (a missile strobe, like the ball's, lands a pixel left of a player's)
-    ldx #2                  ; PosObj reaches RESM0 / HMM0 with X = 2
-    jsr PosObj
-    lda room
-    cmp #ROOM_PLANE
-    bne .noMarkers
-    lda #COL_CABIN          ; the plane: cabin colours, the slot markers (missile 1 left, the ball right) 8 wide
-    sta COLUPF
-    sta COLUP1
-    lda #$30
-    sta NUSIZ1
-    lda #$31
-    sta CTRLPF
-    lda #0
-    sta VDELBL
-    lda #MK_LX+CURADJ
-    ldx #3
-    jsr PosObj
-    lda #MK_RX+CURADJ
-    ldx #4
-    jsr PosObj
-.noMarkers
-    lda room
-    cmp #ROOM_MAZE
-    bne .noForest
-    lda #COL_TREES
-    sta COLUPF
-    lda #COL_FOREST
-    sta COLUBK
-.noForest
-    sta WSYNC
-    sta HMOVE
-    sta WSYNC
-    sta HMCLR
-    lda room                ; the tables of this room, gate open or closed
-    asl
-    ora gate
-    tax
-    lda VariantBase,x
-    sta rowG
-    lda #0
-    sta row
-    sta row8
-    PREP
-    lda nIptr
-    sta iptr
-    lda nIptr+1
-    sta iptr+1
-    lda nCurX
-    sta curX
-    lda shy                 ; the shot's pattern pointer, offset so that Y (the screen line) indexes it:
-    ldx shn                 ; ShotPat + 160 - shy. Without a shot, shy = 160 reads only zeros.
-    bne .shot
-    lda #160
-.shot
-    sta mptr+1
-    lda #<(ShotPat+160)
-    sec
-    sbc mptr+1
-    sta mptr
-    lda #>(ShotPat+160)
-    sbc #0
-    sta mptr+1
-    rts
 
 ; ------------------------------------------------------------------ logic
 Logic subroutine
