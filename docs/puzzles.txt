@@ -216,28 +216,59 @@ Hidden Items in the Zone
             # the ladder works both ways
 
 - Dungeon Zone
-    # you have 3 HP points, so can take 3 hits before the zone is reset (game over)
-    # snakes and rats in the rooms
-        # snakes movement is from top to bottom (random x) and its body follows a sin wave, so when it moves, it looks like it is sliding
-        # rats will follow player and try to touch/hit him
+    #ZONE
+    # you come down the ladder from the ritual room. 3 HP: three hits and the zone starts over (game over), from the
+      ladder room, keeping the rooms already solved
+    # 8 rooms, 4 x 2:
+            Ladder room --- Combat A --- Insect puzzle --- Combat B
+                 |              |              |               |
+            Wall room ----- Combat C ---- Sun room ------- Combat D
+    # enemies, one at a time on screen (two would flicker):
+        # snakes: top to bottom (random x), the body follows a sine wave, so it looks like it slides
+        # rats: follow the player and try to touch him
+        # the whip and the revolver kill them
+    # the way on is the mine cart, from where there is no going back
+
     Rooms:
+        # Combat rooms (4)
+            # several blocks (playfield, mirrored) to go through, while the enemies appear
+            # one of them has the exit to the mine cart, which one is told by the sun room (only these four are ever picked)
+
         # Insect puzzle
-            # roof goes down, giving you limited time
-            # have to find the correct switch
-                # how can we add a clue to that?
-                # a green beetle you can use can make the correct blink
+            # side view
+            # the roof comes down, giving you limited time
+            # find the correct switch. Two mistakes and it is game over
+                # the green beetle (from the dinner room) makes the correct one blink
+
+        # Wall room
+            # needs the whip (bought in the village store, so you may have to go back and buy it)
+            # walls inside the room are destroyed with the whip, to reach the goal: the clock
+
+        # Sun room
+            # a big window, where the sun rises and sets over and over (slowly)
+            # on the floor, 4 x 2 tiles: the rooms of the dungeon
+            # the clock shows a random hour of the day on its own icon (a single pointer, like a sundial). Using it again
+              picks another
+            # you have to wait until the sun gets to that hour: then it lights one tile for a few seconds, the room that
+              has the exit (only a combat room, picked at the same time as the hour). Miss it and wait for the next day
+            # go to that room: the exit to the mine cart is there
 
 - Mine cart escape:
-    # like river raid, can't collide against walls
+    # like River Raid, seen from the other side: the cart is at the bottom and the track scrolls down
+    # you shoot the enemies riding carts
+    # playfield terrain (mirrored) to dodge, including branches (mirrored too)
+    # can't collide against walls
+    # once you are on it there is no going back
 
 - Crossing:
     # cut the rope in time
 
 Items:
-    Whip: shots a short-range projectile that goes away and back to the player, like a boomerang. It can kill enemies, and only shots left and right
+    Whip: bought in the village store. Shots a short-range projectile that goes away and back to the player, like a boomerang. It can kill enemies, and only shots left and right
     Revolver: shots a long-range projectile that can kill enemies, fires in the last used direction player moved, including diagonals
     Hidden Stones: opens a door to the temple when you have all of them.
     Raft: needed for the mini-game only. Excluded once it is done.
     Green Beetle: shows the correct switch in the insect room. Vanishes once used.
+    Clock: in the wall room. Using it picks a random hour of the day, shown on its own icon. The sun room lights a tile at that hour.
     Camera: won in the bell room. Each use is a flash that shows the Dark Gallery for half a second. Limited film.
     Machete: Cuts the rope in the bridge at the ending. Otherwise the enemy reach you and you die.
