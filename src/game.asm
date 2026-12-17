@@ -227,6 +227,11 @@ Logic subroutine
     FAR 2, MazeStep
     jmp .after2
 .notMazeStep
+    cmp #ROOM_NIGHTCLUB
+    bne .zones
+    FAR 2, Walkers
+    jmp .after2
+.zones
     sec
     sbc #ROOM_VILLAGE
     cmp #16                 ; the village and the forest

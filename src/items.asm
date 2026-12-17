@@ -1201,7 +1201,7 @@ VillageStep subroutine
     and #BTN_RIGHT
     bne .right
 .walkJ
-    jmp .walk
+    jmp Walkers
 .leftSide
     lda VilExits,x
     and #BTN_LEFT
@@ -1209,7 +1209,7 @@ VillageStep subroutine
     lda #6                  ; no way out on this side
     sta px
     sta opx
-    jmp .walk
+    jmp Walkers
 .up
     lda room
     sec
@@ -1250,8 +1250,8 @@ VillageStep subroutine
     sta shn
     sta talk
     rts
-    ; ---- the people who walk: the priest, and everybody in the common house. Bit 4 of the object = going left
-.walk
+; ---- the people who walk: both bartenders, the priest, and everybody in the common house. Bit 5 = going left
+Walkers subroutine
     lda frame
     and #3
     bne .rts
@@ -1263,6 +1263,14 @@ VillageStep subroutine
     cmp #ID_PRIEST
     beq .walker
     ldy room
+    beq .bar                ; room 0: the nightclub
+    cpy #ROOM_BAR
+    bne .notClub
+.bar
+    cmp #ID_BARTENDER
+    beq .walker
+    bne .next
+.notClub
     cpy #ROOM_COMMON
     bne .next
     cmp #ID_BONFIRE
