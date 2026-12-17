@@ -548,8 +548,7 @@ UseCompass subroutine
     lda room
     cmp #ROOM_VILLAGE
     bne .no
-    lda face
-    and #4
+    lda prog
     bne .no                 ; it is open already
     jsr FreeSlot
     cpx #0
@@ -560,9 +559,8 @@ UseCompass subroutine
     sta fx,x
     lda #HOLE_ROW
     sta fr,x
-    lda face
-    ora #4
-    sta face
+    lda #PR_PASSAGE
+    sta prog
     jsr RemoveSel
     lda #1
     sta saveStep
@@ -1221,7 +1219,7 @@ VillageStep subroutine
     jmp Walkers
 .up
     lda room
-    cmp #ROOM_MINE
+    cmp #ROOM_DINNER
     bne .upRow
     lda #ROOM_FOREST8+4     ; back out through the temple door
 .upRow
@@ -1236,7 +1234,7 @@ VillageStep subroutine
     bne .downRow
     lda #1                  ; through the temple door: the forest is done, save (or show the password)
     sta saveStep
-    lda #ROOM_MINE-4
+    lda #ROOM_DINNER-4
 .downRow
     clc
     adc #4

@@ -30,7 +30,7 @@ opx         ds 1        ; the last position the TIA found free (CXP0FB), where a
 opy         ds 1
 probe       ds 1        ; 0, or after a diagonal hit: 1 = trying only the horizontal part, 2 = only the vertical
 blocked     ds 1        ; directions that hit a wall, not tried again until released (or every 16th frame)
-face        ds 1        ; bit 0 the flute is playing, 1 the second half of its tune, 2 the passage to the forest is open,
+face        ds 1        ; bit 0 the flute is playing, 1 the second half of its tune,
                         ; 3 facing left (it is the REFP0 value), 4-7 the way he last moved
 buttons     ds 1        ; held, see BTN_*
 prev        ds 1        ; held last frame
@@ -48,6 +48,7 @@ fr          = fr0-1     ; (slot 0 has none: it never draws)
 gate        ds 1
 seed        ds 1        ; the forest: decides which bushes hide the stones. 0 = not decided yet
 stones      ds 1        ; bits 0-4: which of the five have been found, bits 5-7: how many are in the door's slots
+prog        ds 1        ; how far the game has got, see PR_* in main.asm. All that is kept of a zone once it is done
 noKey       ds 1        ; 1: no SaveKey in the right port. Passwords instead of saves, items load from the ROM
 talk        ds 1        ; the id of the person he just touched, until the frame boundary handles it (Overscan)
 mk          ds 5        ; the plane: its 4 slot rows, index 1-4 (0 stays 0 = no marker). Bit 1 = left marker closed, bit 2 = right

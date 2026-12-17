@@ -1,6 +1,6 @@
 ; ==============================================================================
 ; The title screen: TEMPLE OF FATE, the player in the middle with a ring of eight item slots around him,
-; (c) line, and a tune on both voices. Lives in bank 1 (called with FAR), reuses the text screens' 48 pixel
+; (c) line, and a tune on both voices. Lives in the dialog bank (called with FAR) and uses its copy of the 48 pixel
 ; trick for the lines of text. It uses no RAM of its own: iter = position in the tune, dropR = frame in the
 ; note, frame = frames shown (the game sets all of them again before it uses them).
 ;
@@ -91,48 +91,48 @@ IntroFrame subroutine       ; one whole 262 line frame
     lda #227
     sta TIM64T
     ldx #18
-    jsr Blank
+    jsr DBlank
     lda #COL_TITLE
-    jsr TextColor
-    jsr SetupText
+    jsr DTextColor
+    jsr DSetupText
     lda #TX_TITLE1
-    jsr DrawLine
+    jsr IDrawLine
     ldx #4
-    jsr Blank
+    jsr DBlank
     lda #TX_TITLE2
-    jsr DrawLine
+    jsr IDrawLine
     ldx #5
-    jsr Blank
+    jsr DBlank
     jsr IntroRing
     ldx #5
-    jsr Blank
+    jsr DBlank
     lda #COL_COPY
-    jsr TextColor
-    jsr SetupText
+    jsr DTextColor
+    jsr DSetupText
     lda sel
     bmi .menu
     lda #TX_COPY1
-    jsr DrawLine
+    jsr IDrawLine
     ldx #3
-    jsr Blank
+    jsr DBlank
     lda #TX_COPY2
-    jsr DrawLine
+    jsr IDrawLine
     jmp .wait
 .menu
     and #1
     jsr MenuColor
     ldx noKey
     lda FirstLabel,x
-    jsr DrawLine
+    jsr IDrawLine
     ldx #3
-    jsr Blank
+    jsr DBlank
     lda sel
     and #1
     eor #1
     jsr MenuColor
     ldx noKey
     lda SecondLabel,x
-    jsr DrawLine
+    jsr IDrawLine
 .wait
     lda INTIM
     bne .wait
@@ -157,10 +157,10 @@ MenuColor subroutine        ; A = 0: this line is the selected one
     cmp #0
     bne .off
     lda #$C8
-    jmp TextColor
+    jmp DTextColor
 .off
     lda #$06
-    jmp TextColor
+    jmp DTextColor
 
 ; ---- the ring. x positions (left edge of an 8 pixel sprite, centre 80): a circle is 1.6 times narrower than tall
 ; in pixels, so the radius is ~21 pixels across for the 33 lines it has down.
@@ -181,11 +181,11 @@ IntroRing subroutine
     sta VDELP0
     sta VDELP1
     lda #COL_RING
-    jsr TextColor
+    jsr DTextColor
     ; ---- N
     lda #RX_C
     ldx #0
-    jsr TxPosObj
+    jsr DTxPosObj
     jsr ApplyHM
     ldx #0
     lda RingItems+0
@@ -198,10 +198,10 @@ IntroRing subroutine
     ; ---- NW and NE
     lda #RX_NW
     ldx #0
-    jsr TxPosObj
+    jsr DTxPosObj
     lda #RX_NE
     ldx #1
-    jsr TxPosObj
+    jsr DTxPosObj
     jsr ApplyHM
     ldx #0
     lda RingItems+7
@@ -212,14 +212,14 @@ IntroRing subroutine
     ldx #7
     jsr Rows
     ldx #GAP_A
-    jsr Blank
+    jsr DBlank
     ; ---- the player, with W and E at his sides
     lda #RX_W
     ldx #0
-    jsr TxPosObj
+    jsr DTxPosObj
     lda #RX_PL
     ldx #1
-    jsr TxPosObj
+    jsr DTxPosObj
     jsr ApplyHM
     ldx #0
     lda #0
@@ -241,7 +241,7 @@ IntroRing subroutine
     jsr Rows
     lda #RX_E               ; E: player 0 moves over; the player keeps the line he is on (a waist line, so one
     ldx #0                  ; doubled is not seen)
-    jsr TxPosObj
+    jsr DTxPosObj
     jsr ApplyHM
     ldx #0
     lda RingItems+2
@@ -262,14 +262,14 @@ IntroRing subroutine
     ldx #5                  ; 20-24 (the last is the empty line)
     jsr Rows
     ldx #GAP_B
-    jsr Blank
+    jsr DBlank
     ; ---- SW and SE
     lda #RX_NW
     ldx #0
-    jsr TxPosObj
+    jsr DTxPosObj
     lda #RX_NE
     ldx #1
-    jsr TxPosObj
+    jsr DTxPosObj
     jsr ApplyHM
     ldx #0
     lda RingItems+5
@@ -280,11 +280,11 @@ IntroRing subroutine
     ldx #7
     jsr Rows
     ldx #GAP_C
-    jsr Blank
+    jsr DBlank
     ; ---- S
     lda #RX_C
     ldx #0
-    jsr TxPosObj
+    jsr DTxPosObj
     jsr ApplyHM
     ldx #0
     lda RingItems+4
@@ -398,4 +398,19 @@ IntroTune:
     .byte 19,19                     ; (the first entry again: the gap test looks one entry ahead)
 
     include "../gen/intro.inc"
-    include "password.asm"
+
+IDrawLine subroutine        ; DrawLine of text.asm, with the title's own strings
+    tax
+    lda ITxLo,x
+    ldy ITxHi,x
+    TEXTPTRS
+    jmp DDraw2x
+
+ITxLo:  .byte 0, <TxPassword2, <TxStart, 0, 0, <TxTitle1, <TxTitle2, <TxCopy1, <TxCopy2, 0, <TxNewGame, <TxContinue
+ITxHi:  .byte 0, >TxPassword2, >TxStart, 0, 0, >TxTitle1, >TxTitle2, >TxCopy1, >TxCopy2, 0, >TxNewGame, >TxContinue
+TX_TITLE1   = 5
+TX_TITLE2   = 6
+TX_COPY1    = 7
+TX_COPY2    = 8
+
+    include "../gen/introtext.inc"

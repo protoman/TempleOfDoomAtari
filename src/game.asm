@@ -32,7 +32,7 @@ ColdStart subroutine
     eor #1
     sta gate
 .title
-    FAR 1, IntroScreen      ; the title, until fire, then its menu: sel = 0 new game / start, 1 continue / password
+    FAR DIALOG_BANK, IntroScreen      ; the title, until fire, then its menu: sel = 0 new game / start, 1 continue / password
     lda noKey
     beq .haveKey
     lda sel
@@ -103,9 +103,13 @@ MainLoop subroutine
     lda room
     sec
     sbc #ROOM_FOREST1
-    cmp #9                  ; the forest and what is behind the door
-    bcs .display
+    cmp #8
+    bcs .notForest
     ldx #FOREST_BANK
+.notForest
+    cmp #ROOM_DINNER-ROOM_FOREST1
+    bne .display
+    ldx #TEMPLE_BANK
 .display
     jsr FARCALL
     jmp OverscanTimed
@@ -583,6 +587,12 @@ HudPrep subroutine
 ; ---- the forest. Five stones are under five of the 28 bushes, which ones follows from `seed`. Walking under one takes
 ; it. In the last room they go into the five slots, left to right, and with the fifth the door opens.
 ForestStep subroutine
+    lda prog
+    cmp #PR_TEMPLE
+    bcc .notDone
+    lda #$BF                ; the door is open: all five found, all five in
+    sta stones
+.notDone
     lda seed
     bne .seeded
     lda INTIM
@@ -683,6 +693,12 @@ ForestStep subroutine
     ldx tmp
     cpx #5
     bne .closed
+    lda prog
+    cmp #PR_TEMPLE
+    bcs .open
+    lda #PR_TEMPLE
+    sta prog
+.open
     lda #1
     sta gate
     rts
@@ -1026,8 +1042,8 @@ ZoneOver subroutine
     lda #DLG_GAMEOVER
     sta msg
     FAR DIALOG_BANK, DialogShow
-    lda stones
-    cmp #$A0
+    lda prog
+    cmp #PR_TEMPLE
     bcs .door
     lda #0
     sta stones
@@ -1338,7 +1354,7 @@ NewGame subroutine          ; defaults into RAM and into the key. Bank 0 drives,
     lda #1
     sta iter
 .item
-    FAR 7, CopyDefault
+    jsr CopyDefault
     FAR 1, PutEntry
     inc iter
     lda iter
@@ -1358,7 +1374,7 @@ LoadRoom subroutine         ; fixed objects and the world items of room `room` (
     sta fid,x
     dex
     bne .clear
-    FAR 7, LoadStatic
+    jsr LoadStatic
     FAR 1, LoadItems
     lda frame               ; who the seller is, which slot has the boat: decided by nothing but the moment
     and #7

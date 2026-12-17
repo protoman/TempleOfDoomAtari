@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""splice.py rom second: bank 6 of `second` (the display assembled with the second set of maps) becomes bank 4 of `rom`."""
+"""splice.py rom bank=other.bin ...: each `bank` of rom becomes bank 6 of `other` (the display, assembled with another
+set of maps)."""
 import sys
 rom = bytearray(open(sys.argv[1], "rb").read())
-second = open(sys.argv[2], "rb").read()
-assert len(rom) == len(second) == 32768
-rom[4 * 4096:5 * 4096] = second[6 * 4096:7 * 4096]
+for arg in sys.argv[2:]:
+    bank, path = arg.split("=")
+    other = open(path, "rb").read()
+    assert len(rom) == len(other) == 32768
+    rom[int(bank) * 4096:(int(bank) + 1) * 4096] = other[6 * 4096:7 * 4096]
 open(sys.argv[1], "wb").write(rom)

@@ -74,7 +74,7 @@ for n, b in enumerate(hides[:3]):
     check(f"stone {n+1} is found under bush {b}", bin(v("stones") & 31).count("1") == n + 1, bin(v("stones")))
     check(f"... without a GAME SAVED screen", v("saveStep") == 0, v("saveStep"))
     place(77, 30); settle()
-check("... and nothing of them is in the SaveKey", e.key.mem[0x7E0D] in (0, 0xff), hex(e.key.mem[0x7E0D]))
+check("... and they are no progress yet", v("prog") < 2 and e.key.mem[0x7E06] >> 4 < 2, (v("prog"), hex(e.key.mem[0x7E06])))
 look("counter")
 for n, b in enumerate(hides[3:], 4):
     go(12 + b // 4); place(*middle(b)); run(6)
@@ -93,18 +93,18 @@ for k, (x, row) in enumerate(slots):
     place(77, 30); settle()
 check("door: it is open", v("gate") == 1)
 look("door_open")
-check("... and still nothing saved", e.key.mem[0x7E0D] in (0, 0xff), hex(e.key.mem[0x7E0D]))
+check("... which is progress, not saved yet", v("prog") == 2 and e.key.mem[0x7E06] >> 4 < 2, (v("prog"), hex(e.key.mem[0x7E06])))
 place(77, 118); run(5)
 for _ in range(120):
     run(1, "down")
     if v("room") == 20: break
 check("walking through it: the next area", v("room") == 20, (v("room"), v("px"), v("py")))
 settle()
-check("... and that is when it saves", e.key.mem[0x7E0D] == 0xbf, hex(e.key.mem[0x7E0D]))
+check("... and that is when it saves", e.key.mem[0x7E06] >> 4 == 2, hex(e.key.mem[0x7E06]))
 mem = bytes(e.key.mem); old = e
 e = Emu(savekey=True); e.key.mem[:] = mem
 press_start(e); run(150)
-check("power off, CONTINUE: in the next area, door open", v("room") == 20 and v("stones") == 0xbf, (v("room"), hex(v("stones"))))
+check("power off, CONTINUE: in the next area, with the progress", v("room") == 20 and v("prog") == 2, (v("room"), v("prog")))
 e = old
 place(77, 12); run(5)
 for _ in range(120):

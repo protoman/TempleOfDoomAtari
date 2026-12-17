@@ -259,8 +259,8 @@ Blank subroutine            ; X lines of nothing
 
     include "../gen/text.inc"
 
-TxLo:   .byte 0, <TxPassword, <TxStart, 0, <TxSaved, <TxTitle1, <TxTitle2, <TxCopy1, <TxCopy2, <TxPressFire, <TxNewGame, <TxContinue
-TxHi:   .byte 0, >TxPassword, >TxStart, 0, >TxSaved, >TxTitle1, >TxTitle2, >TxCopy1, >TxCopy2, >TxPressFire, >TxNewGame, >TxContinue
+TxLo:   .byte 0, <TxPassword, 0, 0, <TxSaved, 0, 0, 0, 0, <TxPressFire
+TxHi:   .byte 0, >TxPassword, 0, 0, >TxSaved, 0, 0, 0, 0, >TxPressFire
 TX_PASSWORD = 1
 TX_START    = 2
 TX_FIRE     = 9

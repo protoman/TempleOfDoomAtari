@@ -1,8 +1,5 @@
 ; ==============================================================================
-; Bank 7: the world's data (rooms, fixed objects, the start state of the items) and the few
-; routines that read it. Called with FAR from bank 0 only (FAR always returns through bank 0, so
-; code in another bank can not call into here).
-; What the kernel itself reads every frame (PF0/PF1 of the room, sprites) has to sit in bank 0.
+; The fixed objects of the rooms and the start state of the items, and the routines that read them (bank 0).
 ; ==============================================================================
 ; items by id: 1 key, 2 whip, 3 torch, 4 revolver. The start of a new game, as the entries in the key:
 ; id | uses << 4 (7 = no limit), room, screen x - BIAS, row
@@ -87,8 +84,7 @@ LoadStatic subroutine       ; the fixed objects of room `room` into free floor s
     bne .skip
     cmp #ROOM_VILLAGE
     bne .show
-    lda face
-    and #4
+    lda prog
     beq .skip               ; the village's only object is the passage, and it has not been opened
 .show
     ldx #1

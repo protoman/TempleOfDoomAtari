@@ -6,13 +6,13 @@ Sequel idea to *Raiders of the Lost Ark* for the Atari 2600: item based puzzles,
 | Bank | Contents |
 |---|---|
 | 0 | boot, frame loop, game logic |
-| 1 | SaveKey, passwords, menu text, title |
+| 1 | SaveKey, passwords, GAME SAVED |
 | 2 | items and weapons, the plane and maze logic |
 | 3 | the river mini-game (its own kernel) |
 | 4 | the room display again, with the second set of maps (the forest) |
-| 5 | dialogs (`art/dialogs.txt`) and their display |
+| 5 | the dialogs and the title screen |
 | 6 | the room display: kernel, sprites and the wall maps it draws |
-| 7 | item and object data |
+| 7 | the room display again, with the third set of maps (the temple) |
 
 This is the skeleton: one room, a player, four items to pick up and use.
 

@@ -3,7 +3,7 @@
 ;   code first:  bank 0  kernel, game logic and what the kernel reads (PF0/PF1, sprites, HUD)
 ;                bank 1  SaveKey, text screens (called with FAR from bank 0)
 ;   free:        banks 2-6
-;   data last:   bank 7  rooms, fixed objects, items' start state, and the routines that read them
+;   last:        bank 7  the room display again, with the Temple's maps
 ; Every bank has the boot stub: a real 2600 may power up in any bank, so reset in any of them
 ; must reach bank 0. Calls into banks 1 and 7 go through FAR and always return through bank 0,
 ; so those banks never call each other.
@@ -115,10 +115,20 @@ SFX_NO      = 4
 SFX_DROP    = 5
 SFX_WRONG   = 6
 
+; ---- progress (prog). It only goes up: a door is open and a puzzle is off if prog has reached its number.
+PR_PASSAGE  = 1         ; the compass opened the passage from the village to the forest
+PR_TEMPLE   = 2         ; the five stones opened the temple door
+PR_DINNER   = 3         ; found the key in the dinner room
+PR_BELL     = 4         ; finished the bells, and has the camera
+PR_GALLERY  = 5         ; crossed the dark gallery
+PR_IDOL     = 6         ; took the idol: the ladder to the dungeon is open
+PR_MAX      = 6
+
 FOREST_BANK = 4         ; the display again, with the second set of maps (tools/splice.py)
 DIALOG_BANK = 5         ; dialog text and its display (dialog.asm)
     include "../gen/dialogid.inc"
 DISPLAY_BANK = 6        ; the room kernel and the wall maps (display.asm)
+TEMPLE_BANK = 7         ; the display again, with the third set of maps
 HOMESPOT    = $FFF4     ; reading it selects bank 0
 FARCALL     = $FFE6     ; X = bank, farVec = routine (ends with RTS), see STUB
 FARJMP      = $FFF0
@@ -148,6 +158,7 @@ farVec      = nIptr     ; dead outside the picture and the vblank
     BANK 0
     include "game.asm"
     include "data.asm"
+    include "objects.asm"
     echo "bank 0 ends at", .
     IF . > $FFE0
         ERR "bank 0 is full"
@@ -156,7 +167,7 @@ farVec      = nIptr     ; dead outside the picture and the vblank
     BANK 1                  ; SaveKey, text screens and what they read. Called with FAR.
     include "savekey.asm"
     include "text.asm"
-    include "intro.asm"
+    include "password.asm"
     echo "bank 1 ends at", .
     IF . > $FFE0
         ERR "bank 1 is full"
@@ -180,6 +191,7 @@ farVec      = nIptr     ; dead outside the picture and the vblank
     STUB 4
     BANK 5                  ; the dialogs
     include "dialog.asm"
+    include "intro.asm"
     echo "bank 5 ends at", .
     IF . > $FFE0
         ERR "bank 5 is full"
@@ -192,10 +204,5 @@ farVec      = nIptr     ; dead outside the picture and the vblank
         ERR "bank 6 is full"
     ENDIF
     STUB 6
-    BANK 7
-    include "data7.asm"
-    echo "bank 7 ends at", .
-    IF . > $FFE0
-        ERR "bank 7 is full"
-    ENDIF
+    BANK 7                  ; replaced after assembly by bank 6 of the MAPSET=2 build
     STUB 7

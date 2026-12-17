@@ -4,7 +4,7 @@
 ; making its SWACNT bit an output (the SWCHA latch stays 0), released otherwise.
 ;
 ; Layout at SK_BASE (one 64 byte page = never crosses a write page):
-;   +0  header, 8 bytes: 'T' 'D' version, room, px, py, flags (bit 0 gate, bit 1 torch), checksum
+;   +0  header, 8 bytes: 'T' 'D' version, room, px, py, flags (bit 0 gate, bits 4-7 progress), checksum
 ;   +8  carried items, MAX_INV bytes: id | uses << 4 (uses 7 = no limit), compact, 0 = empty
 ;   +16 world items, 4 bytes each, by item id 1..N_ITEMS: id|uses, room, x, row
 ;       room ROOM_INV = carried, ROOM_GONE = used up. x is screen x minus BIAS.
@@ -24,7 +24,7 @@ SK_BASE     = $7E00
 SK_HDR      = SK_BASE
 SK_INV      = SK_BASE+8
 SK_ITEMS    = SK_BASE+16
-SK_VER      = 3        ; 3: the rooms changed (nightclub first, the old room is the plane): an older save is not read
+SK_VER      = 4        ; 4: progress is in the flags. An older save is not read
 N_ITEMS     = 8
 ROOM_INV    = $FE
 ROOM_GONE   = $FF
@@ -237,8 +237,11 @@ SaveHeader subroutine
     sta SkBuf+4
     lda py
     sta SkBuf+5
-    lda face
-    and #4                  ; the passage to the forest is open
+    lda prog
+    asl
+    asl
+    asl
+    asl
     ora gate
     sta SkBuf+6
     ldx #6
@@ -260,17 +263,9 @@ SaveInv subroutine
     sta SkBuf,x
     dex
     bpl .copy
-    ldx stones              ; the stones are only kept once all five are in the door
-    cpx #$A0
-    bcs .done5
-    ldx #0
-.done5
-    stx SkBuf+5
-    lda #0
-    sta SkBuf+4
     lda #>SK_INV
     ldx #<SK_INV
-    ldy #MAX_INV+2
+    ldy #MAX_INV
     jmp SkPut
 
 ; Write what the floor slots and the inventory say back to the world entries. An entry is only
@@ -366,6 +361,7 @@ NewResetRam subroutine      ; the RAM side of a new game (bank 0 then writes the
     sta room
     lda #0
     sta gate
+    sta prog
     sta seed
     sta stones
     sta nInv
@@ -404,21 +400,19 @@ LoadGame subroutine          ; RAM state from the key (room, position, flags, in
     lda SkBuf+5
     sta py
     lda SkBuf+6
-    and #4
-    sta face
+    lsr
+    lsr
+    lsr
+    lsr
+    sta prog
     lda SkBuf+6
     and #1
     sta gate
     lda #>SK_INV
     ldx #<SK_INV
-    ldy #MAX_INV+2
+    ldy #MAX_INV
     jsr SkGet
     bcs .new
-    lda SkBuf+5
-    cmp #$BF                ; all found, all in the door. Anything else: none
-    bne .noStones
-    sta stones
-.noStones
     ldx #MAX_INV-1
 .inv
     lda SkBuf,x

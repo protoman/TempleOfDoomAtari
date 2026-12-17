@@ -94,11 +94,11 @@ check("the third bite is GAME OVER", e.bank == 5 or v("hp") >= 0xC0, (e.bank, he
 e.run(40); e.run(5, "fire"); e.run(40)
 check("... and the zone starts over: first room, three hearts, no stones", (v("room"), v("hp"), v("stones")) == (12, 0, 0), (v("room"), hex(v("hp")), hex(v("stones"))))
 next_room()
-poke("stones", 0xBF); poke("hp", 0x80)
+poke("prog", 2); poke("stones", 0xBF); poke("hp", 0x80)
 snake_at(9, 70); e.run(3)
 _, _, sx, sr = body()[0]
 place(sx, sr); e.run(120); e.run(40); e.run(5, "fire"); e.run(40)
-check("with the door already open, it stays open", v("stones") == 0xBF and v("hp") == 0, (hex(v("stones")), hex(v("hp"))))
+check("with the door already open, it stays open", v("prog") == 2 and v("stones") == 0xBF and v("hp") == 0, (v("prog"), hex(v("stones")), hex(v("hp"))))
 next_room()
 # ---- frames and time, snake on screen, him moving about
 e.run(30); ticks.clear(); lens.clear(); n = 0

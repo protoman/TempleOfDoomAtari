@@ -51,20 +51,19 @@ PwEncode subroutine         ; room + inventory -> pw[0..5]
     sta pw+1,x
     dex
     bpl .inv
-    lda face
-    and #4
-    beq .closed
-    lda pw+1
-    ora #$10                ; item ids leave the top bit of a symbol free: the passage is open
-    sta pw+1
-.closed
-    lda stones
-    cmp #$A0
-    bcc .door
-    lda pw+2
-    ora #$10                ; and in the next one: the temple door is open
-    sta pw+2
-.door
+    lda prog                ; item ids leave the top bit of a symbol free: the three bits of the progress go in the
+    sta tmp2                ; first three
+    ldx #1
+.bit
+    lsr tmp2
+    bcc .zero
+    lda pw,x
+    ora #$10
+    sta pw,x
+.zero
+    inx
+    cpx #4
+    bne .bit
     jsr PwCheck
     sta pw+5
     jsr PwScramble
@@ -83,6 +82,7 @@ PwDecode subroutine         ; pw[0..5] -> room + inventory. C=1: not a password 
     tax
     bne .real
     sta room                ; 000000, what the screen opens with: the start of the game (no real password is all zero)
+    sta prog
     sta nInv
     sta sel
     clc
@@ -103,20 +103,20 @@ PwDecode subroutine         ; pw[0..5] -> room + inventory. C=1: not a password 
 .badJ
     jmp .bad
 .room
-    lda pw+2
-    and #$10                ; the door
-    tax
-    eor pw+2
-    sta pw+2
-    lda pw+1
-    and #$10                ; the passage
+    ldx #3                  ; the progress out of the first three symbols, into tmp2
+    lda #0
     sta tmp2
-    eor pw+1
-    sta pw+1
-    txa
-    beq .noDoor
-    inc tmp2
-.noDoor
+.bit
+    lda pw,x
+    cmp #$10                ; C: the bit
+    and #$0F
+    sta pw,x
+    rol tmp2
+    dex
+    bne .bit
+    lda tmp2
+    cmp #PR_MAX+1
+    bcs .badItem
     ldx #MAX_INV
 .item
     lda pw,x
@@ -137,22 +137,11 @@ PwDecode subroutine         ; pw[0..5] -> room + inventory. C=1: not a password 
 .nextItem
     dex
     bne .item
-    ldx #0
-    stx seed
     lda tmp2
-    lsr
-    bcc .shut
-    ldx #$BF                ; all found, all in
-.shut
-    stx stones
-    lda face
-    and #$FB
-    ldx tmp2
-    cpx #$10
-    bcc .passage
-    ora #4
-.passage
-    sta face
+    sta prog
+    lda #0
+    sta seed
+    sta stones
     ldx #0
     lda pw
     sta room
@@ -179,19 +168,18 @@ PwDecode subroutine         ; pw[0..5] -> room + inventory. C=1: not a password 
     sta sel                 ; (it held the title menu's choice)
     clc
     rts
-.badItem
-    lda tmp2
-    and #$10
-    ora pw+1
-    sta pw+1
-    lda tmp2
-    and #1
-    asl
-    asl
-    asl
-    asl
-    ora pw+2
-    sta pw+2
+.badItem                    ; put the progress bits back: pw is left as it was typed
+    ldx #1
+.back
+    lsr tmp2
+    bcc .backZero
+    lda pw,x
+    ora #$10
+    sta pw,x
+.backZero
+    inx
+    cpx #4
+    bne .back
 .bad
     lda pw+5
     eor #$0D

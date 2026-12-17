@@ -444,7 +444,7 @@
 #..............GGGGG
 #..............GGGGG
 ###############GGGGG
-[mine]
+[dinner]
 # Behind the temple door. A placeholder until the next area is designed.
 ###############.....
 #...................
