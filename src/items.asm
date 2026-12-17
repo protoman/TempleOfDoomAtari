@@ -247,6 +247,10 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
     beq .check
     jmp .next               ; the bonfire
 .notCheck
+    cmp #ID_DISHSNAKE       ; (and the other things on the dinner table are skipped with the snakes and the bonfire)
+    bne .notDish
+    jmp .next
+.notDish
     cmp #ID_BARTENDER
     bcs .notItem
     ldy nInv
@@ -331,8 +335,6 @@ UseItem subroutine
     ldx sel
     lda inv,x
     and #$1F
-    cmp #ID_KEY
-    beq .key
     cmp #ID_WHIP
     beq .whip
     cmp #ID_TORCH
@@ -397,22 +399,6 @@ UseItem subroutine
     lda #SHOT_STEPS_G
     jmp ShotStart
 .torch
-    lda #SFX_OK
-    jmp PlaySfx2
-.key
-    lda gate
-    bne .no
-    lda py                  ; has to be at the gate
-    cmp #28
-    bcs .no
-    lda px
-    sec
-    sbc #52
-    cmp #57
-    bcs .no
-    lda #1
-    sta gate                ; the kernel then reads the room's open-gate tables
-    jsr Spend               ; one use: the key is gone
     lda #SFX_OK
     jmp PlaySfx2
 .no
@@ -1219,6 +1205,11 @@ VillageStep subroutine
     jmp Walkers
 .up
     lda room
+    cmp #ROOM_BELL
+    bne .notBell
+    lda #ROOM_DINNER+4
+    bne .upRow
+.notBell
     cmp #ROOM_DINNER
     bne .upRow
     lda #ROOM_FOREST8+4     ; back out through the temple door
@@ -1230,10 +1221,18 @@ VillageStep subroutine
     bne .go
 .down
     lda room
+    cmp #ROOM_DINNER
+    bne .notDinner
+    lda #ROOM_BELL-4
+    bne .downRow
+.notDinner
     cmp #ROOM_FOREST8
     bne .downRow
     lda #1                  ; through the temple door: the forest is done, save (or show the password)
     sta saveStep
+    lda #0
+    sta hp                  ; a new zone: all his hearts, and the dishes not laid yet
+    sta seed
     lda #ROOM_DINNER-4
 .downRow
     clc

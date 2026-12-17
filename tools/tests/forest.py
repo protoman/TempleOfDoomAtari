@@ -106,7 +106,9 @@ e = Emu(savekey=True); e.key.mem[:] = mem
 press_start(e); run(150)
 check("power off, CONTINUE: in the next area, with the progress", v("room") == 20 and v("prog") == 2, (v("room"), v("prog")))
 e = old
-place(77, 12); run(5)
+place(77, 8); run(5); run(80, "up")
+check("inside, the door has shut behind him", v("room") == 20, v("room"))
+poke("prog", 3); run(5)         # ... until the dinner is done (dinner.py plays that)
 for _ in range(120):
     run(1, "up")
     if v("room") == 19: break

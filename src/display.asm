@@ -5,6 +5,13 @@
 ; ==============================================================================
 
 Display subroutine
+    IF MAPSET != 0
+    lda #>Icons             ; bank 0 pointed the HUD icons at the first display's copy, and in this one they can be
+    sta icon+1              ; on another page
+    sta icon+3
+    sta icon+5
+    sta icon+7
+    ENDIF
     IF MAPSET == 1
     lda iter                ; the HUD cursor waits on the stack while the room is drawn: its two bytes hold the
     pha                     ; snake's graphics pointer meanwhile
@@ -47,7 +54,7 @@ VBlankWork subroutine
     lda room
     sec
     sbc #ROOM_FOREST1
-    cmp #8
+    cmp #9                  ; the forest and the dinner room
     bcs .solid
     lda hp                  ; just bitten: he blinks while he can't be bitten again
     and #$3F
@@ -247,13 +254,22 @@ ColBG:
 ; same blue, so the one the bartender points out (gold) is the only one that stands out
 IdColor:
     .byte 0
-    ds 8, COL_ITEM                                      ; 1-8: items
+    .byte $C8                                           ; 1: the green beetle
+    ds 7, COL_ITEM                                      ; 2-8: items
+    IF MAPSET == 2
+    .byte COL_ITEM, $C6                                 ; 9 and 10: the key and a snake, on their plates
+    ELSE
     .byte $38, $8E                                      ; 9 bonfire, 10 a person's legs
+    ENDIF
     .byte $8E, $8E, $8E, $8E, $8E, $8E, $0E, $C8        ; 11-18: people, guard, priest, mayor
     .byte $0A, $0E, COL_ITEM, COL_ITEM, $00             ; 19-23: statue, ghost, the store's goods, the passage
     .byte $0A, $0E, COL_ITEM, COL_ITEM, $00             ; 24-28: their lower halves
     .byte $04                                           ; 29: an empty slot (LIT: a stone is in it)
+    IF MAPSET == 2
+    .byte $0C, $0A                                      ; 30-31: a covered dish, an empty plate
+    ELSE
     .byte $1C, $1C                                      ; 30-31: a snake
+    ENDIF
     ds $40-32, 0
     ds 19, COL_ITEM                                     ; the same ids, LIT
     .byte $0A, $02, COL_ITEM, COL_ITEM, $00

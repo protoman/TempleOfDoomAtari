@@ -100,6 +100,8 @@ PwDecode subroutine         ; pw[0..5] -> room + inventory. C=1: not a password 
     lda pw
     cmp #ROOM_TESTROOM      ; only rooms of the game
     bcc .room
+    cmp #ROOM_BELL
+    beq .room
 .badJ
     jmp .bad
 .room

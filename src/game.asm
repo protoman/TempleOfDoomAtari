@@ -95,6 +95,22 @@ MainLoop subroutine
     pla
     sta dropR
 .noForest
+    lda room
+    cmp #ROOM_DINNER
+    bne .noDinner
+    lda saveStep
+    ora talk
+    bne .noDinner
+    lda dropR
+    pha
+    lda iter
+    pha
+    jsr DinnerStep
+    pla
+    sta iter
+    pla
+    sta dropR
+.noDinner
     lda #<Display           ; vblank setup and the whole picture, from the bank with this room's maps
     sta farVec
     lda #>Display
@@ -108,7 +124,10 @@ MainLoop subroutine
     ldx #FOREST_BANK
 .notForest
     cmp #ROOM_DINNER-ROOM_FOREST1
+    beq .temple
+    cmp #ROOM_BELL-ROOM_FOREST1
     bne .display
+.temple
     ldx #TEMPLE_BANK
 .display
     jsr FARCALL
@@ -158,7 +177,7 @@ OverscanTimed               ; (the display has started the timer itself)
     lda room
     sec
     sbc #ROOM_FOREST1
-    cmp #8
+    cmp #9                  ; the forest and the dinner room
     bcs .alive
     lda hp
     cmp #$C0
@@ -277,10 +296,13 @@ Logic subroutine
     FAR 2, Walkers
     jmp .after2
 .zones
+    cmp #ROOM_BELL
+    beq .exitsToo
     sec
     sbc #ROOM_VILLAGE
-    cmp #17                 ; the village, the forest and the room behind the door
+    cmp #17                 ; the village, the forest and the dinner room
     bcs .after2
+.exitsToo
     lda room
     pha
     FAR 2, VillageStep
@@ -843,6 +865,193 @@ BushTest subroutine
 
     include "../gen/bush.inc"
 
+; ---- the dinner room. The doors are shut until the key is found under one of the six lids. `seed` picks one of 16 ways
+; the dishes can be laid, 0 = not laid yet.
+DinnerStep subroutine
+    lda hp                  ; bitten: he blinks for a while
+    and #$3F
+    beq .calm
+    lda frame
+    lsr
+    bcc .calm
+    dec hp
+.calm
+    lda prog
+    cmp #PR_DINNER
+    bcc .closed
+    lda #1
+    sta gate
+    lda py                  ; up from the bell room: between the door and the table
+    cmp #134
+    bne .open
+    lda px
+    cmp #77
+    bne .open
+    lda #136
+    sta py
+    sta opy
+.open
+    rts
+.closed
+    lda #0
+    sta gate
+    lda py
+    cmp #8
+    bcs .inside
+    lda #8                  ; he came in through the door that has just shut
+    sta py
+    sta opy
+.inside
+    ldx #N_SLOTS
+.beetle                     ; the beetle lives here, but on the floor only once the meal is over
+    lda seed
+    bne .laid
+    lda fid,x
+    and #$1F
+    cmp #ID_BEETLE
+    bne .notIt
+    lda #0
+    sta fid,x
+.notIt
+    dex
+    bne .beetle
+    lda INTIM
+    eor frame
+    adc px
+    ora #$10
+    sta seed
+    rts
+.laid
+.dish
+    lda fid,x
+    and #$1F
+    cmp #ID_DISH
+    bne .next
+    lda fx,x                ; is he touching it?
+    clc
+    adc #BIAS+7
+    sec
+    sbc px
+    cmp #PW+7
+    bcs .next
+    lda fr,x
+    asl
+    asl
+    asl
+    adc #7
+    sec
+    sbc py
+    cmp #PH+5
+    bcc .lift
+.next
+    dex
+    bne .dish
+    rts
+
+.lift
+    lda fr,x                ; which dish, from its row
+    ldy #5
+.which
+    cmp DishRow,y
+    beq .found
+    dey
+    bne .which
+.found
+    tya
+    lsr
+    php                     ; C: the high nibble
+    sta tmp
+    lda seed
+    and #15
+    sta tmp2
+    asl
+    adc tmp2
+    adc tmp
+    tay
+    lda DishLay,y
+    plp
+    bcc .low
+    lsr
+    lsr
+    lsr
+    lsr
+.low
+    and #3
+    beq .empty
+    cmp #2
+    beq .key
+    bcs .found3
+    ; -- a snake
+    lda #ID_DISHSNAKE|$80
+    sta fid,x
+    lda face
+    lsr
+    bcs .beep               ; the flute is playing: it does not bite
+    lda hp
+    clc
+    adc #$40+55
+    sta hp
+    lda #SFX_WRONG
+    jmp PlaySfx
+.found3                     ; -- the beetle, unless he has it already
+    ldy #MAX_INV-1
+.own
+    lda inv,y
+    and #$0F
+    cmp #ID_BEETLE
+    beq .empty
+    dey
+    bpl .own
+    lda #ID_BEETLE|$80      ; a floor item, once he has stepped off it
+    sta fid,x
+    bne .beep
+.empty
+    lda #ID_PLATE|$80
+    sta fid,x
+    lda #SFX_NO
+    jmp PlaySfx
+.key
+    lda #ID_DISHKEY|$80
+    sta fid,x
+    ldy #N_SLOTS            ; the meal is over: the other lids go
+.clear
+    lda fid,y
+    and #$1F
+    cmp #ID_DISH
+    bne .kept
+    lda #0
+    sta fid,y
+.kept
+    dey
+    bne .clear
+    lda #PR_DINNER
+    sta prog
+    lda #1
+    sta saveStep
+.beep
+    lda #SFX_OK
+    jmp PlaySfx
+
+DishRow:
+    .byte 4, 6, 8, 11, 13, 15
+DishLay:                    ; two dishes a byte. 0 nothing, 1 a snake, 2 the key, 3 the beetle
+    .byte $03, $01, $21
+    .byte $13, $21, $00
+    .byte $01, $30, $12
+    .byte $00, $31, $12
+    .byte $03, $10, $12
+    .byte $30, $12, $10
+    .byte $12, $01, $30
+    .byte $01, $21, $03
+    .byte $30, $01, $21
+    .byte $30, $11, $20
+    .byte $13, $20, $10
+    .byte $20, $13, $10
+    .byte $20, $03, $11
+    .byte $13, $02, $01
+    .byte $20, $11, $30
+    .byte $01, $32, $01
+
 ; ---- the snake. snakeY is in lines (its top is 2 lines further down), about two lines every three frames; from 160 up it is out
 ; of the room, waiting to come in. It takes the top three object slots, one per room row it touches, all with the same
 ; id: the display draws that id from the snake's own graphics, on whatever line it is. Only the first slot has an x.
@@ -1052,7 +1261,25 @@ ZoneOver subroutine
     lda face
     and #$FE
     sta face
+    lda room
+    cmp #ROOM_DINNER
+    bne .forest
+    lda #ROOM_FOREST8       ; the temple: back to the jungle door
+    ldx #77
+    ldy #32
+    bne .put
+.forest
+    lda #ROOM_FOREST1
+    ldx #HOLE_X-22
+    ldy #HOLE_ROW*8
+.put
+    sta room
+    stx px
+    stx opx
+    sty py
+    sty opy
     lda #0
+    sta seed
     sta AUDV0
     sta hp
     sta shn
@@ -1061,14 +1288,6 @@ ZoneOver subroutine
     sta talk
     lda #1
     sta cancel              ; the press that closed the message is not a use of the item
-    lda #ROOM_FOREST1
-    sta room
-    lda #HOLE_X-22
-    sta px
-    sta opx
-    lda #HOLE_ROW*8
-    sta py
-    sta opy
     jsr LoadRoom
     jsr BuildRows
     jsr HudPrep

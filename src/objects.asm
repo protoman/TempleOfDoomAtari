@@ -55,6 +55,13 @@ StaticObjs:
     .byte ROOM_FOREST8, ID_SLOT,           76-BIAS,  5
     .byte ROOM_FOREST8, ID_SLOT,          102-BIAS,  8
     .byte ROOM_FOREST8, ID_SLOT,          120-BIAS, 12
+    ; the dinner room, until its key is found: six dishes, one to a row
+    .byte ROOM_DINNER, ID_DISH,            44-BIAS,  4
+    .byte ROOM_DINNER, ID_DISH,           112-BIAS,  6
+    .byte ROOM_DINNER, ID_DISH,            44-BIAS,  8
+    .byte ROOM_DINNER, ID_DISH,           112-BIAS, 11
+    .byte ROOM_DINNER, ID_DISH,            44-BIAS, 13
+    .byte ROOM_DINNER, ID_DISH,           112-BIAS, 15
     .byte $FF
 
 CopyDefault subroutine      ; the new-game entry of item `iter` (1..) -> SkBuf[0..3]
@@ -82,6 +89,13 @@ LoadStatic subroutine       ; the fixed objects of room `room` into free floor s
     beq .rts
     cmp room
     bne .skip
+    cmp #ROOM_DINNER
+    bne .notDinner
+    lda prog
+    cmp #PR_DINNER
+    bcs .skip               ; the meal is over
+    bcc .show
+.notDinner
     cmp #ROOM_VILLAGE
     bne .show
     lda prog

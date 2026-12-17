@@ -6,7 +6,7 @@ from common import check, continue_in, village_key
 names = {0: "nightclub", 1: "plane", 3: "maze", 4: "village", 5: "bar", 6: "village temple", 7: "common house",
          8: "mayor", 9: "store", 10: "cemetery", 11: "square", 12: "jungle entrance", 13: "forest, top row 2nd",
          14: "forest, top row 3rd", 15: "forest, top row 4th", 16: "forest, the man", 17: "forest, bottom row 2nd",
-         18: "forest, bottom row 3rd", 19: "temple entrance", 20: "behind the temple door"}
+         18: "forest, bottom row 3rd", 19: "temple entrance", 20: "dinner room", 22: "bell room"}
 snake_rooms = {13, 14, 15, 17, 18}
 key = village_key()
 for room, name in names.items():

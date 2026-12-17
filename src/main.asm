@@ -65,7 +65,7 @@ COL_ARMED   = $1E       ; fire held, will use the item on release
 COL_CANCEL  = $42       ; fire held, but you changed the item: release does nothing
 
 ; ---- item ids
-ID_KEY      = 1
+ID_BEETLE      = 1
 ID_WHIP     = 2
 ID_TORCH    = 3
 ID_REVOLVER = 4
@@ -123,6 +123,12 @@ PR_BELL     = 4         ; finished the bells, and has the camera
 PR_GALLERY  = 5         ; crossed the dark gallery
 PR_IDOL     = 6         ; took the idol: the ladder to the dungeon is open
 PR_MAX      = 6
+
+; the dinner room's objects (only the temple's display has pictures for them)
+ID_DISH     = 30        ; a covered dish
+ID_PLATE    = 31        ; the lid is off and there was nothing
+ID_DISHKEY  = 9         ; ... there was the key
+ID_DISHSNAKE = 10       ; ... there was a snake
 
 FOREST_BANK = 4         ; the display again, with the second set of maps (tools/splice.py)
 DIALOG_BANK = 5         ; dialog text and its display (dialog.asm)

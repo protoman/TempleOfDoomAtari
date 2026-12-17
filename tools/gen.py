@@ -38,7 +38,7 @@ def pf(row, gate_open):
 MARKS = {"plane": [3, 7, 11, 15]}      # kernel row A of each slot row (the plane's markers)
 zoned = ("village", "bar", "temple", "common", "mayor", "store", "cemetery", "square", "forest")
 def mapset(n):
-    return 1 if n.startswith("forest") else 2 if n == "dinner" else 0
+    return 1 if n.startswith("forest") else 2 if n in ("dinner", "bell") else 0
 def emit(f, which):
     variants, at, owner, marks = [], {}, {}, {}
     for n, r in rooms.items():
@@ -172,13 +172,21 @@ with open(out / "sprites.inc", "w") as f:
             f.write(byte(l) + "\n")
         f.write("    ds 160, 0\n")
     # floor items, top line first. Block 0 is empty, and one extra empty block follows.
-    f.write("    align 256\nItemGfx:\n    IF MAPSET != 1\n")
+    f.write("    align 256\nItemGfx:\n    IF MAPSET == 2\n")
+    # the temple's copy: the dishes of the dinner room, in ids it has no use for otherwise
+    temple = dict(zip((9, 10, 30, 31), ("dish_key", "dish_snake", "dish", "dish_empty")))
+    f.write("    ds 8, 0\n")
+    for i, n in enumerate(glyph_ids, 1):
+        g_ = [blank, blank] + groups[temple[i]] if i in temple else full[n]
+        for l in g_:
+            f.write(byte(l.replace(".", "0").replace("#", "1")) + "\n")
+    f.write("    ds 16, 0\n    ENDIF\n    IF MAPSET == 0\n")
     f.write("    ds 8, 0\n")
     for n in glyph_ids:
         f.write(f"; {n}\n")
         for l in full[n]:
             f.write(byte(l) + "\n")
-    f.write("    ds 16, 0\n    ELSE\n")
+    f.write("    ds 16, 0\n    ENDIF\n    IF MAPSET == 1\n")
     # the forest's copy: most of the snake's frames are in the glyphs of people and things that are never in the forest
     # (ids 14-22, 24-27 and 30-31), the last two frames right after the table
     data = ["00000000"] * 8

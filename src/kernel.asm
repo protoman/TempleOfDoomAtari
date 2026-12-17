@@ -223,7 +223,7 @@ SnakeRow
     lda room
     sec
     sbc #ROOM_FOREST1
-    cmp #8
+    cmp #9
     bcs .nothing
     lda stones              ; the forest: a stone and how many he carries, under the icons on the left
     lsr
@@ -270,7 +270,11 @@ SnakeRow
     ldx #5
 .digit
     sta WSYNC               ; H26-H30
+    IF MAPSET == 2
+    lda #0                  ; the temple: hearts only
+    ELSE
     lda StoneCtr,y
+    ENDIF
     sta GRP0
     lda hp
     cmp #$C0
