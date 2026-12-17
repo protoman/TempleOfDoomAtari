@@ -150,23 +150,33 @@ Hidden Items in the Zone
 - Jungle (8 rooms)
     #ZONE
     # find the 5 hidden stones
-    # hidden behind bushes and trees
+    # hidden behind bushes
     # screen contain 4 bushes (mirrored) that you can walk under (player sprite shows under it)
+    # each room has the bushes in different positions (this is stored in the rom itself)
+    # when you enter the zone, it will randomize in which bushes the 5 stones are hidden
+    # the room in the bottom right is different, it is the temple entrance, that has 5 slots (a PF tile)
+        # you need to put the 5 hidden stones in those slots (the PF just change color)
+        # when all are put, the big door of the temple opens, and you can advance to the next area.
+        # game should save/store-in-password once you open that door, so you can go fourth and back
 
 
-- dinner (?)
-    # table, needs to find a key, similar to the plane mini-game, just a different PF
-    # (optional) get the green beetle
-    # leave by the exit that opens when you find the key
+- Temple Zone
+    # dinner (?)
+        # table, needs to find a key, similar to the plane mini-game, just a different PF
+        # (optional) get the green beetle
+        # leave by the exit that opens when you find the key
+    # ritual (?)
 
-- ritual (?)
-    #ZONE
-
-- Insect puzzle
-    # roof goes down, giving you limited time
-    # have to find the correct switch
-        # how can we add a clue to that?
-        # a green beetle you can use can make the correct blink
+- Dungeon Zone
+    # you have 3 HP points, so can take 3 hits before the zone is reset (game over)
+    # snakes and rats in the rooms
+        # snakes movement is from top to bottom (random x) and its body follows a sin wave, so when it moves, it looks like it is sliding
+        # rats will follow player and try to touch/hit him
+    # Insect puzzle
+        # roof goes down, giving you limited time
+        # have to find the correct switch
+            # how can we add a clue to that?
+            # a green beetle you can use can make the correct blink
 
 - Mine cart escape:
     # like river raid, can't collide against walls
