@@ -161,22 +161,25 @@ Hidden Items in the Zone
 
 
 - Temple Zone
-    # dinner (?)
+    # dinner room
+        # when you enter, the passages close, un5til you finish the mini-game.
         # table, needs to find a key, similar to the plane mini-game, just a different PF
         # (optional) get the green beetle
         # leave by the exit that opens when you find the key
-    # ritual (?)
+    # ritual room:
+        # TBD
 
 - Dungeon Zone
     # you have 3 HP points, so can take 3 hits before the zone is reset (game over)
     # snakes and rats in the rooms
         # snakes movement is from top to bottom (random x) and its body follows a sin wave, so when it moves, it looks like it is sliding
         # rats will follow player and try to touch/hit him
-    # Insect puzzle
-        # roof goes down, giving you limited time
-        # have to find the correct switch
-            # how can we add a clue to that?
-            # a green beetle you can use can make the correct blink
+    Rooms:
+        # Insect puzzle
+            # roof goes down, giving you limited time
+            # have to find the correct switch
+                # how can we add a clue to that?
+                # a green beetle you can use can make the correct blink
 
 - Mine cart escape:
     # like river raid, can't collide against walls
