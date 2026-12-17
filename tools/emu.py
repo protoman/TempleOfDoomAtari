@@ -126,6 +126,7 @@ class Emu:
         self.startup_press = startup_press   # (first, last) frame: RESET+SELECT read as pressed, like Stella does
         self.swbcnt = swbcnt      # Stella randomises it at power-up; real RIOTs clear it
         self.timer = (0, 0)
+        self.fast = False         # the timer is stuck counting one per cycle (see the write to TIM64T)
         self.fresh = False
         self.work = {}
         self.pos = [0, 0, 0, 0, 0]
@@ -172,7 +173,13 @@ class Emu:
             if a & 0x200:
                 r = a & 0x1F
                 if r == 0x16:
-                    self.timer = (v, self.mpu.processorCycles + 3)
+                    now = self.mpu.processorCycles + 3
+                    value, start = self.timer
+                    over = now - start - value * 64
+                    # The 6532's trap: a write on the very cycle an expired timer wraps leaves the new timer counting
+                    # one per cycle, until INTIM is read. Stella does this too; code that hits it gets long frames.
+                    self.fast = over > 0 and (over - 1) % 256 == 0
+                    self.timer = (v, now)
                     self.fresh = True
                 elif r == 3:
                     self.swbcnt = v
@@ -206,6 +213,12 @@ class Emu:
         if r == 4:          # INTIM
             value, start = self.timer
             t = self.mpu.processorCycles - start
+            if self.fast:
+                self.fast = False
+                seen = (value - t) & 0xFF
+                self.timer = (seen + 1 + t // 64, start)
+                self.fresh = False
+                return seen
             if self.fresh:  # cycles the code used before it started waiting
                 self.fresh = False
                 self.work[value] = max(self.work.get(value, 0), t)
@@ -297,7 +310,7 @@ class Emu:
                         self.cx_m1p0 = True
                     if spr:
                         seen[p] = True
-                    if mis or spr:
+                    if (mis or spr) and not (ctrl & 4 and (pf[x // 4] or bl)):    # bit 2: playfield in front
                         c = t[0x06 + p]
                 if seen[0] and seen[1]:
                     self.cx_p0p1 = True

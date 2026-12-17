@@ -58,6 +58,13 @@ PwEncode subroutine         ; room + inventory -> pw[0..5]
     ora #$10                ; item ids leave the top bit of a symbol free: the passage is open
     sta pw+1
 .closed
+    lda stones
+    cmp #$A0
+    bcc .door
+    lda pw+2
+    ora #$10                ; and in the next one: the temple door is open
+    sta pw+2
+.door
     jsr PwCheck
     sta pw+5
     jsr PwScramble
@@ -89,21 +96,35 @@ PwDecode subroutine         ; pw[0..5] -> room + inventory. C=1: not a password 
     lda pw+5
     eor #$0D
     cmp tmp2
-    bne .bad
+    bne .badJ
     lda pw
     cmp #ROOM_TESTROOM      ; only rooms of the game
-    bcs .bad
+    bcc .room
+.badJ
+    jmp .bad
+.room
+    lda pw+2
+    and #$10                ; the door
+    tax
+    eor pw+2
+    sta pw+2
     lda pw+1
-    and #$10
-    sta tmp2                ; the passage
+    and #$10                ; the passage
+    sta tmp2
     eor pw+1
     sta pw+1
+    txa
+    beq .noDoor
+    inc tmp2
+.noDoor
     ldx #MAX_INV
 .item
     lda pw,x
     beq .nextItem
     cmp #N_ITEMS+1
-    bcs .badItem
+    bcc .known
+    jmp .badItem
+.known
     txa
     tay
 .twice                      ; nobody carries the same item twice
@@ -111,15 +132,24 @@ PwDecode subroutine         ; pw[0..5] -> room + inventory. C=1: not a password 
     beq .nextItem
     lda pw,y
     cmp pw,x
-    beq .badItem
     bne .twice
+    jmp .badItem
 .nextItem
     dex
     bne .item
+    ldx #0
+    stx seed
+    lda tmp2
+    lsr
+    bcc .shut
+    ldx #$BF                ; all found, all in
+.shut
+    stx stones
     lda face
     and #$FB
     ldx tmp2
-    beq .passage
+    cpx #$10
+    bcc .passage
     ora #4
 .passage
     sta face
@@ -150,9 +180,18 @@ PwDecode subroutine         ; pw[0..5] -> room + inventory. C=1: not a password 
     clc
     rts
 .badItem
-    lda pw+1
-    ora tmp2
+    lda tmp2
+    and #$10
+    ora pw+1
     sta pw+1
+    lda tmp2
+    and #1
+    asl
+    asl
+    asl
+    asl
+    ora pw+2
+    sta pw+2
 .bad
     lda pw+5
     eor #$0D

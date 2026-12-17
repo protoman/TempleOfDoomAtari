@@ -68,3 +68,16 @@ GOOD PLACE
 I MISS
 PEACEFUL
 DAYS
+
+# the man in the forest says these two, one after the other
+[stones]
+FIND THE 5
+STONES TO
+
+[stones2]
+OPEN THE
+DOOR
+
+[gameover $46]
+GAME OVER
+PRESS FIRE

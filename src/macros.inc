@@ -35,6 +35,21 @@
         lda fid,x
         and #$5F                ; glyph of that item id (the glyph ignores bit 6, LIT: it only changes the colour)
         sta nId
+        IF MAPSET == 1          ; only the forest's copy of the display ever sees a snake
+        IF {1} == 0
+        cmp #ID_SNAKE
+        bne .glyph
+        lda iter
+        sta nIptr
+        lda dropR
+        sta nIptr+1
+        bcs .prepped
+.glyph
+        ELSE
+        cmp #ID_SNAKE
+        beq SnakeRow            ; out of line: this is the kernel, with 4 cycles to spare
+        ENDIF
+        ENDIF
         asl
         asl
         asl
@@ -44,6 +59,7 @@
         lda #>ItemGfx
         sbc #0
         sta nIptr+1
+.prepped
     ENDM
 
 

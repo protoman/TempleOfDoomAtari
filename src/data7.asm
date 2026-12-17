@@ -51,6 +51,13 @@ StaticObjs:
     ; the passage: always open on the forest side, in the village once the compass has been used (see LoadStatic)
     .byte ROOM_VILLAGE, ID_HOLE|LIT,      128-BIAS,  3
     .byte ROOM_FOREST1, ID_HOLE|LIT,      128-BIAS,  3
+    ; the man who tells about the stones, and the five slots at the temple door (their order is the order they fill in)
+    .byte ROOM_FOREST5, ID_PATRON+1,       76-BIAS,  9
+    .byte ROOM_FOREST8, ID_SLOT,           32-BIAS, 11
+    .byte ROOM_FOREST8, ID_SLOT,           50-BIAS,  7
+    .byte ROOM_FOREST8, ID_SLOT,           76-BIAS,  5
+    .byte ROOM_FOREST8, ID_SLOT,          102-BIAS,  8
+    .byte ROOM_FOREST8, ID_SLOT,          120-BIAS, 12
     .byte $FF
 
 CopyDefault subroutine      ; the new-game entry of item `iter` (1..) -> SkBuf[0..3]

@@ -77,7 +77,37 @@ MainLoop subroutine
     sta VSYNC
     lda #T_VBLANK
     sta TIM64T
-    FAR DISPLAY_BANK, Display   ; vblank setup and the whole picture
+    lda room                ; the forest's own logic runs up here: there is time to spare, and none in the overscan
+    sec
+    sbc #ROOM_FOREST1
+    cmp #8
+    bcs .noForest
+    lda saveStep
+    ora talk
+    bne .noForest
+    lda dropR               ; (the HUD's cursor lives in these two until the picture is drawn)
+    pha
+    lda iter
+    pha
+    jsr ForestStep
+    pla
+    sta iter
+    pla
+    sta dropR
+.noForest
+    lda #<Display           ; vblank setup and the whole picture, from the bank with this room's maps
+    sta farVec
+    lda #>Display
+    sta farVec+1
+    ldx #DISPLAY_BANK
+    lda room
+    sec
+    sbc #ROOM_FOREST1
+    cmp #9                  ; the forest and what is behind the door
+    bcs .display
+    ldx #FOREST_BANK
+.display
+    jsr FARCALL
     jmp OverscanTimed
 
 Overscan subroutine         ; entered on the first line below the picture, VBLANK on
@@ -121,6 +151,18 @@ OverscanTimed               ; (the display has started the timer itself)
 .talk
     jsr NpcTalk
 .noTalk
+    lda room
+    sec
+    sbc #ROOM_FOREST1
+    cmp #8
+    bcs .alive
+    lda hp
+    cmp #$C0
+    bcc .alive
+    lda sfxT
+    bne .alive
+    jmp ZoneOver            ; (a jump: loading a room is deep enough in the stack as it is)
+.alive
     lda saveStep
     beq .noSave
     lda noKey
@@ -175,7 +217,6 @@ Logic subroutine
     lda npcWho
     and #NPC_PENDING        ; the beep or the buzz of an answer is playing: the game is paused until it has ended
     bne .paused
-    lda won
     beq .play
 .paused
     jmp .done
@@ -234,7 +275,7 @@ Logic subroutine
 .zones
     sec
     sbc #ROOM_VILLAGE
-    cmp #16                 ; the village and the forest
+    cmp #17                 ; the village, the forest and the room behind the door
     bcs .after2
     lda room
     pha
@@ -245,15 +286,6 @@ Logic subroutine
     ora #$80                ; he walked through an exit: the room is loaded at the frame boundary (Overscan), where
     sta talk                ; the stack is empty. talk = $80 | the room he left
 .after2
-    lda gate
-    beq .done
-    lda py
-    cmp #8
-    bcs .done
-    lda #1                  ; out through the opened gate
-    sta won
-    lda #SFX_OK
-    jsr PlaySfx
 .done
     jsr FluteTick
     jsr BuildRows
@@ -293,13 +325,21 @@ Collide subroutine
     lda room
     sec
     sbc #ROOM_VILLAGE
-    cmp #16
+    cmp #17
     lda CXP0FB
-    bcc .withBall           ; in the village the ball is a wall too (it plugs a closed exit)
+    bcc .withBall           ; in the zones the ball is a wall too (it plugs a closed exit)
     and #$80
 .withBall
     and #$C0
     beq .free
+    lda room
+    sec
+    sbc #ROOM_FOREST1
+    cmp #7
+    bcs .wall
+    jsr InBush              ; he is in a bush: that is what he touched (no wall is near enough to a bush)
+    bcs .free
+.wall
     lda opx
     sta px
     lda opy
@@ -471,6 +511,8 @@ BuildRows subroutine
     and #$1F
     cmp #ID_BARTENDER
     bcc .next               ; an item, the save point, the bonfire: one row
+    cmp #ID_SLOT
+    bcs .next               ; a stone's place, a snake
     iny                     ; a person: the lower half is another object, on the row below, with x = 0: it is
     lda fid,x               ; drawn where the upper half put player 1. One of two spare slots, by colour
     and #LIT
@@ -537,6 +579,485 @@ HudPrep subroutine
 .set
     sta ulCol
     rts
+
+; ---- the forest. Five stones are under five of the 28 bushes, which ones follows from `seed`. Walking under one takes
+; it. In the last room they go into the five slots, left to right, and with the fifth the door opens.
+ForestStep subroutine
+    lda seed
+    bne .seeded
+    lda INTIM
+    eor frame
+    ora #1
+    sta seed
+.seeded
+    lda room
+    cmp #ROOM_FOREST8
+    beq .door
+    cmp #ROOM_FOREST1
+    beq .noSnake            ; no snakes where he comes in, nor in the man's room (nor at the temple door, above)
+    cmp #ROOM_FOREST5
+    beq .noSnake
+    jsr SnakeStep
+.noSnake
+    jsr InBushMiddle
+    bcc .rts
+    sta tmp                 ; the bush, 0-3
+    lda room
+    sec
+    sbc #ROOM_FOREST1
+    asl
+    asl
+    clc
+    adc tmp
+    sta tmp                 ; of the 28
+    lda seed
+    lsr
+    lsr
+    lsr
+    cmp #28
+    bcc .first
+    sbc #28
+.first
+    sta tmp2                ; where stone 0 is
+    ldx #0
+.stone
+    lda tmp2
+    cmp tmp
+    bne .next
+    lda stones
+    and StoneBit,x
+    bne .rts                ; he has had this one
+    lda stones
+    ora StoneBit,x
+    sta stones
+    jmp .beep               ; in RAM only: the game saves when he walks through the open door
+.next
+    lda seed
+    and #3
+    tay
+    lda tmp2
+    clc
+    adc StoneStep,y         ; steps that share nothing with 28: five different bushes
+    cmp #28
+    bcc .in
+    sbc #28
+.in
+    sta tmp2
+    inx
+    cpx #5
+    bne .stone
+.rts
+    rts
+
+.door
+    lda stones
+    lsr
+    lsr
+    lsr
+    lsr
+    lsr
+    sta tmp                 ; how many are in
+    ldx #5
+.paint
+    lda #ID_SLOT|$80
+    cpx tmp
+    beq .empty              ; slot x is the x-th: the ones up to tmp are filled
+    bcc .full
+    ldy tmp
+    iny
+    sty tmp2
+    cpx tmp2
+    bne .empty
+    lda frame               ; the next one to fill blinks
+    and #16
+    beq .dark
+.full
+    lda #ID_SLOT|LIT|$80
+    bne .empty
+.dark
+    lda #ID_SLOT|$80
+.empty
+    sta fid,x
+    dex
+    bne .paint
+    ldx tmp
+    cpx #5
+    bne .closed
+    lda #1
+    sta gate
+    rts
+.closed
+    lda #0
+    sta gate
+    inx                     ; the slot that takes the next stone
+    lda px
+    sec
+    sbc fx,x
+    sec
+    sbc #BIAS-5
+    cmp #13
+    bcs .rts
+    lda fr,x
+    asl
+    asl
+    asl
+    sec
+    sbc py
+    clc
+    adc #7
+    cmp #23
+    bcs .rts
+    lda stones              ; does he carry one? found, less what is in already
+    ldy #0
+    ldx #5
+.count
+    lsr
+    bcc .zero
+    iny
+.zero
+    dex
+    bne .count
+    cpy tmp
+    beq .rts
+    lda stones
+    clc
+    adc #$20
+    sta stones
+.beep
+    lda #SFX_OK
+    jmp PlaySfx
+
+StoneBit:
+    .byte 1, 2, 4, 8, 16
+StoneStep:
+    .byte 3, 5, 9, 11
+
+; Is he in a bush of this room? InBush: any part of him; InBushMiddle: the middle of him. C=1: yes, and A = which of the
+; four (two in the left half, each followed by its mirror image).
+InBushMiddle subroutine
+    lda px
+    clc
+    adc #3
+    sta tmp
+    sta tmp2
+    lda py
+    clc
+    adc #8
+    tay
+    sty dropR
+    jmp BushTest
+InBush subroutine
+    lda px
+    sta tmp                 ; his first pixel ...
+    clc
+    adc #PW-1
+    sta tmp2                ; ... and his last
+    lda py
+    clc
+    adc #PH-1
+    tay                     ; Y: his last line
+    lda py
+    sta dropR               ; dropR: his first
+BushTest subroutine
+    lda room
+    sec
+    sbc #ROOM_FOREST1
+    asl
+    asl
+    asl
+    tax
+    jsr .one
+    bcs .zero
+    txa
+    clc
+    adc #4
+    tax
+    jsr .one
+    bcs .two
+    rts
+.zero
+    cmp #1                  ; A = 0 the bush, 1 its mirror image
+    bne .is0
+    sec
+    rts
+.is0
+    lda #0
+    sec
+    rts
+.two
+    clc
+    adc #2
+    sec
+    rts
+.one                        ; bush at Bushes,x: C=1 if the box meets it, with A = 0, or its mirror image, with A = 1
+    tya
+    cmp Bushes+2,x
+    bcc .no
+    lda Bushes+3,x
+    cmp dropR
+    bcc .no
+    lda tmp2
+    cmp Bushes,x
+    bcc .mirror
+    lda Bushes+1,x
+    cmp tmp
+    bcc .mirror
+    lda #0
+    sec
+    rts
+.mirror
+    lda #159
+    sec
+    sbc Bushes,x            ; the image's last pixel
+    cmp tmp
+    bcc .no
+    lda #159
+    sec
+    sbc Bushes+1,x          ; and its first
+    sta iter
+    lda tmp2
+    cmp iter
+    bcc .no
+    lda #1
+    sec
+    rts
+.no
+    clc
+    rts
+
+    include "../gen/bush.inc"
+
+; ---- the snake. snakeY is in lines (its top is 2 lines further down), about two lines every three frames; from 160 up it is out
+; of the room, waiting to come in. It takes the top three object slots, one per room row it touches, all with the same
+; id: the display draws that id from the snake's own graphics, on whatever line it is. Only the first slot has an x.
+SnakeStep subroutine
+    lda snakeX
+    bne .have
+    jsr .fresh
+.have
+    lda frame               ; a line on 21 of every 32 frames: 5 of every 8, and one more
+    and #31
+    cmp #1
+    beq .move
+    and #7
+    tax
+    lda SnakePace,x
+    beq .body
+.move
+    inc snakeY
+    lda snakeY
+    cmp #160
+    bne .body
+    jsr .fresh              ; it has left by the bottom: again, from the top, somewhere else
+.body
+    jsr .freeAll
+    lda snakeY
+    cmp #160
+    bcc .inRoom
+    jmp .wear               ; not in the room (yet)
+.inRoom
+    sta tmp                 ; its top line
+    lda fid+N_SLOTS
+    ora fid+N_SLOTS-1
+    ora fid+N_SLOTS-2
+    beq .slots
+    jmp .wear               ; something he dropped has one of the slots: no snake until it is gone
+.slots
+    lda fid+1               ; no x: the display places it in vblank. Unless something was dropped in the room, which
+    ora fid+2               ; moves player 1 to draw itself: then the snake's first row moves it back
+    ora fid+3
+    ora fid+4
+    beq .alone
+    lda snakeX
+.alone
+    sta fx+N_SLOTS
+    lda #0
+    sta fx+N_SLOTS-1
+    sta fx+N_SLOTS-2
+    lda snakeY
+    lsr
+    lsr
+    lsr
+    tay
+    ldx #N_SLOTS
+.rows
+    sty fr,x
+    txa
+    sta rowItem,y           ; at once: it is drawn this frame, and BuildRows only comes after that
+    lda #ID_SNAKE
+    sta fid,x
+    dex
+    iny
+    cpy #20
+    beq .placed             ; the rest of it is below the room
+    cpx #N_SLOTS-2
+    bcs .rows
+.placed
+    ; -- the shot
+    lda shn
+    beq .bite
+    lda shd
+    and #SH_BACK
+    bne .bite
+    lda shx
+    sec
+    sbc snakeX
+    sec
+    sbc #BIAS-2
+    cmp #11
+    bcs .bite
+    lda tmp
+    sec
+    sbc shy
+    clc
+    adc #16
+    cmp #18
+    bcc .killed
+.bite
+    lda hp
+    and #$3F
+    bne .wear               ; he was just bitten
+    lda face
+    lsr
+    bcs .wear               ; the flute is playing: snakes leave him alone
+    lda px
+    sec
+    sbc snakeX
+    sec
+    sbc #BIAS-4
+    cmp #11
+    bcs .wear
+    lda tmp
+    sec
+    sbc py
+    clc
+    adc #13
+    cmp #25
+    bcs .wear
+    lda hp
+    clc
+    adc #$40+55
+    sta hp
+    lda #SFX_WRONG
+    jsr PlaySfx
+.wear
+    lda hp                  ; the time he can't be bitten runs out
+    and #$3F
+    beq .rts
+    lda frame
+    lsr
+    bcc .rts
+    dec hp
+.rts
+    rts
+
+.freeAll
+    ldx #N_SLOTS
+    jsr .free
+    ldx #N_SLOTS-1
+    jsr .free
+    ldx #N_SLOTS-2
+.free                       ; slot X, if it is the snake's: empty, to be filled in again
+    lda fid,x
+    and #$1E
+    cmp #ID_SNAKE
+    bne .kept
+    ldy fr,x
+    txa
+    cmp rowItem,y
+    bne .noRow
+    lda #0
+    sta rowItem,y
+.noRow
+    lda #0
+    sta fid,x
+.kept
+    rts
+
+.killed
+    lda shd
+    and #SH_BOOM
+    beq .bullet
+    lda shd
+    ora #SH_BACK
+    sta shd
+    lda #$FF
+    sta shn
+    bne .gone
+.bullet
+    lda #0
+    sta shn
+.gone
+    lda #SFX_OK
+    jsr PlaySfx
+    ; fall through: a new one, after the wait
+.fresh
+    jsr .freeAll
+    lda #161
+    sta snakeY
+    lda INTIM               ; a new x, 14..108 as the objects count it. Not from the frame counter alone: a trip down
+    eor frame               ; the room always takes the same time, so it would come back next to where it was
+    clc
+    adc px
+    adc py
+    eor snakeX
+.roll
+    sta tmp                 ; x*5 + 37 mod 128 goes through all 128 values, so this always lands in range
+    asl
+    asl
+    clc
+    adc tmp
+    clc
+    adc #37
+    and #127
+    cmp #14
+    bcc .roll
+    cmp #109
+    bcs .roll
+    sta snakeX
+    rts
+
+
+SnakePace:
+    .byte 1, 0, 1, 1, 0, 1, 1, 0
+
+; ---- out of hearts: GAME OVER, and the zone from the start. Stones are lost, unless the door is already open.
+ZoneOver subroutine
+    lda #DLG_GAMEOVER
+    sta msg
+    FAR DIALOG_BANK, DialogShow
+    lda stones
+    cmp #$A0
+    bcs .door
+    lda #0
+    sta stones
+    sta seed
+.door
+    lda face
+    and #$FE
+    sta face
+    lda #0
+    sta AUDV0
+    sta hp
+    sta shn
+    sta blocked
+    sta probe
+    sta talk
+    lda #1
+    sta cancel              ; the press that closed the message is not a use of the item
+    lda #ROOM_FOREST1
+    sta room
+    lda #HOLE_X-22
+    sta px
+    sta opx
+    lda #HOLE_ROW*8
+    sta py
+    sta opy
+    jsr LoadRoom
+    jsr BuildRows
+    jsr HudPrep
+    sta CXCLR
+    jmp MainLoop
 
 ; ---- sound
 ; The flute, on voice 1 while bit 0 of `face` is on: 32 notes of 16 frames. The place in the tune is the frame counter,
@@ -639,6 +1160,15 @@ SfxTick subroutine
 ; seller: a beep, and the plane. Talk to anybody else: buzz, GAME OVER, back to the title.
 NpcTalk subroutine          ; `talk` = the id of what was touched, and its slot in the high nibble
     lda room
+    cmp #ROOM_FOREST5
+    bne .notForest
+    lda #DLG_STONES
+    sta msg
+    FAR DIALOG_BANK, DialogShow
+    inc msg                 ; and its second page
+    FAR DIALOG_BANK, DialogShow
+    jmp .noCoin
+.notForest
     sec
     sbc #ROOM_VILLAGE
     cmp #8
@@ -760,9 +1290,9 @@ NpcFinish subroutine        ; the beep or the buzz is over
     beq .advance
     lda room
     bne .restart            ; caught by the guard: the room starts again
-    lda #MSG_OVER           ; the nightclub: GAME OVER, until fire, and back to the title
+    lda #DLG_GAMEOVER       ; the nightclub: GAME OVER, until fire, and back to the title
     sta msg
-    FAR 1, MessageWaitFire
+    FAR DIALOG_BANK, DialogShow
     lda #0
     sta AUDV0
     pla                     ; not to the frame that called us
@@ -771,6 +1301,8 @@ NpcFinish subroutine        ; the beep or the buzz is over
 .restart
     jmp EnterAt
 .advance                    ; the right person, the boat: the next room, and the game is saved there
+    lda #0
+    sta hp                  ; (the plane's guard used this byte: the forest starts with all its hearts)
     inc room
     lda #1
     sta saveStep

@@ -6,7 +6,6 @@ TxTitle1 = TEMPLE OF
 TxTitle2 = FATE
 TxCopy1 = (C) IURI
 TxCopy2 = FIEDORUK
-TxGameOver = GAME OVER
 TxPressFire = PRESS FIRE
 TxNewGame = NEW GAME
 TxContinue = CONTINUE

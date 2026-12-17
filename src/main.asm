@@ -10,6 +10,7 @@
 ; ==============================================================================
     processor 6502
     include "vcs.inc"
+    include "../gen/room.inc"
     include "ram.inc"
     include "macros.inc"
 
@@ -24,6 +25,7 @@ BTN_RIGHT   = $80
 T_VBLANK    = 44
 T_OVER      = 36
 
+HEART_X     = 100       ; the forest's HP, in the HUD
 BIAS        = 24        ; items are positioned from inside a line, 9 cycles (27 pixels) later than
                         ; the textbook routine, which lands 3 pixels right of its x.
                         ; Item x in RAM is screen x - BIAS, so that 0 can mean "no item".
@@ -90,6 +92,8 @@ ID_GHOST_LO = 25
 ID_BIGWHIP_LO = 26
 ID_BIGFLUTE_LO = 27
 ID_HOLE_LO  = 28
+ID_SNAKE    = 30        ; a room row with (part of) the snake in it
+ID_SLOT     = 29        ; a place for a stone at the temple door (one row)
 COL_FOREST  = $E2       ; the maze: olive brown ground
 COL_TREES   = $C6
 COL_CABIN   = $26       ; the plane's walls and seats, and its slot markers (the ball can only be the playfield's colour)
@@ -111,6 +115,7 @@ SFX_NO      = 4
 SFX_DROP    = 5
 SFX_WRONG   = 6
 
+FOREST_BANK = 4         ; the display again, with the second set of maps (tools/splice.py)
 DIALOG_BANK = 5         ; dialog text and its display (dialog.asm)
     include "../gen/dialogid.inc"
 DISPLAY_BANK = 6        ; the room kernel and the wall maps (display.asm)
@@ -171,7 +176,7 @@ farVec      = nIptr     ; dead outside the picture and the vblank
         ERR "bank 3 is full"
     ENDIF
     STUB 3
-    BANK 4
+    BANK 4                  ; replaced after assembly by bank 6 of the MAPSET=1 build
     STUB 4
     BANK 5                  ; the dialogs
     include "dialog.asm"

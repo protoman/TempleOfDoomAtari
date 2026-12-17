@@ -12,11 +12,15 @@ gen/stamp: tools/gen.py art/rooms.txt art/sprites.txt art/texts.txt art/dialogs.
 # START_ROOM: 0 the nightclub (the game), 1 the plane (the build the older tests walk around in)
 $(ROM): $(SRC) gen/stamp
 	@mkdir -p bin
-	cd src && dasm main.asm -f3 -DSTART_ROOM=0 -o../$(ROM) -l../bin/temple.lst -s../bin/temple.sym
+	cd src && dasm main.asm -f3 -DSTART_ROOM=0 -DMAPSET=1 -o../bin/temple_maps.bin
+	cd src && dasm main.asm -f3 -DSTART_ROOM=0 -DMAPSET=0 -o../$(ROM) -l../bin/temple.lst -s../bin/temple.sym
+	$(PY) tools/splice.py $(ROM) bin/temple_maps.bin
 	@test `stat -c %s $(ROM)` -eq 32768 || { echo "ROM is not 32K"; exit 1; }
 
 $(PLANE): $(SRC) gen/stamp
-	cd src && dasm main.asm -f3 -DSTART_ROOM=21 -o../$(PLANE) -l../bin/temple_test.lst -s../bin/temple_test.sym
+	cd src && dasm main.asm -f3 -DSTART_ROOM=21 -DMAPSET=1 -o../bin/temple_test_maps.bin
+	cd src && dasm main.asm -f3 -DSTART_ROOM=21 -DMAPSET=0 -o../$(PLANE) -l../bin/temple_test.lst -s../bin/temple_test.sym
+	$(PY) tools/splice.py $(PLANE) bin/temple_test_maps.bin
 
 run: $(ROM)
 	stella -bs F4 $(ROM)

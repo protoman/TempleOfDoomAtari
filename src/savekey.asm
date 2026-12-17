@@ -237,13 +237,9 @@ SaveHeader subroutine
     sta SkBuf+4
     lda py
     sta SkBuf+5
-    lda torch
-    asl
-    ora gate
-    sta SkBuf+6
     lda face
     and #4                  ; the passage to the forest is open
-    ora SkBuf+6
+    ora gate
     sta SkBuf+6
     ldx #6
     lda #$A5
@@ -264,9 +260,17 @@ SaveInv subroutine
     sta SkBuf,x
     dex
     bpl .copy
+    ldx stones              ; the stones are only kept once all five are in the door
+    cpx #$A0
+    bcs .done5
+    ldx #0
+.done5
+    stx SkBuf+5
+    lda #0
+    sta SkBuf+4
     lda #>SK_INV
     ldx #<SK_INV
-    ldy #MAX_INV
+    ldy #MAX_INV+2
     jmp SkPut
 
 ; Write what the floor slots and the inventory say back to the world entries. An entry is only
@@ -362,7 +366,8 @@ NewResetRam subroutine      ; the RAM side of a new game (bank 0 then writes the
     sta room
     lda #0
     sta gate
-    sta torch
+    sta seed
+    sta stones
     sta nInv
     sta sel
     ldx #MAX_INV-1
@@ -404,15 +409,16 @@ LoadGame subroutine          ; RAM state from the key (room, position, flags, in
     lda SkBuf+6
     and #1
     sta gate
-    lda SkBuf+6
-    lsr
-    and #1
-    sta torch
     lda #>SK_INV
     ldx #<SK_INV
-    ldy #MAX_INV
+    ldy #MAX_INV+2
     jsr SkGet
     bcs .new
+    lda SkBuf+5
+    cmp #$BF                ; all found, all in the door. Anything else: none
+    bne .noStones
+    sta stones
+.noStones
     ldx #MAX_INV-1
 .inv
     lda SkBuf,x

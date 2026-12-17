@@ -61,7 +61,8 @@ Line3
     sta WSYNC               ; line 4
     sta GRP0
     stx GRP1
-    PREP
+    PREP 1
+.prefetch4
     PREFETCH
     sta WSYNC               ; line 5: the slot markers of the plane (missile 1 left, the ball right), by RoomMk
     sta GRP0
@@ -76,7 +77,11 @@ Line3
     sta ENABL
     lda curId               ; the markers are missile 1: they use player 1's colour. A row with no object leaves it
     bne .keepCol            ; alone; any other sets it back to the plane's colour so a guard above does not recolour them
+    IF MAPSET == 1
+    lda #$1C                ; the forest: the snake's colour, as no row of it sets one
+    ELSE
     lda #COL_CABIN
+    ENDIF
     sta COLUP1
 .keepCol
     PREFETCH
@@ -99,6 +104,15 @@ Line3
     PREFETCH
     jmp RowStart
 
+    IF MAPSET == 1
+SnakeRow
+    lda iter
+    sta nIptr
+    lda dropR
+    sta nIptr+1
+    jmp .prefetch4
+    ENDIF
+
 ; ------------------------------------------------------------------ HUD
 .hud
     sta WSYNC               ; H0: separator
@@ -106,6 +120,7 @@ Line3
     sta ENAM0               ; the shot ends with the room
     sta GRP0
     sta GRP1
+    sta GRP0                ; again: the copy VDELP1 is about to show is taken on a GRP0 write
     sta CTRLPF
     sta REFP0               ; the player's facing is not the icons': they never mirror
     sta COLUBK
@@ -125,6 +140,12 @@ Line3
     sta COLUP0
     sta COLUP1
     sta WSYNC               ; H1
+    IF MAPSET == 1
+    pla                     ; the HUD cursor, back (see Display)
+    sta dropR
+    pla
+    sta iter
+    ENDIF
     sta WSYNC               ; H2
     lda #0
     sta PF0
@@ -190,25 +211,97 @@ Line3
     bne .cursor
     lda #0                  ; no inventory, no cursor
 .cursor
-    ldx #3
-.under                      ; H19-H21: the cursor, three lines under the selected glyph
-    sta WSYNC
-    sta ENABL
-    dex
-    bne .under
+    sta WSYNC               ; H19-H21: the cursor, three lines under the selected glyph. Meanwhile player 1
+    sta ENABL               ; goes where the forest's hearts are drawn
+    lda #HEART_X
+    ldx #1
+    jsr PosObj              ; H20
+    sta WSYNC               ; H21
     lda #0
     sta WSYNC               ; H22
     sta ENABL
+    lda room
+    sec
+    sbc #ROOM_FOREST1
+    cmp #8
+    bcs .nothing
+    lda stones              ; the forest: a stone and how many he carries, under the icons on the left
+    lsr
+    lsr
+    lsr
+    lsr
+    lsr
+    sta tmp
+    lda stones
+    ldy #0
+    ldx #5
+.count
+    lsr
+    bcc .zero
+    iny
+.zero
+    dex
+    bne .count
+    tya
+    sec
+    sbc tmp
+    asl
+    asl
+    asl
+    sta tmp2
+    lda #COL_HUD
+    sta COLUP0
+    lda #HUD_X
+    ldx #0
+    jsr PosObj              ; H23, H24
+    sta WSYNC
+    sta HMOVE               ; H25
+    lda hp                  ; a heart for each hit he can still take: one, two or three copies of player 1
+    asl
+    rol
+    rol
+    and #3
+    tax
+    lda HeartCopies,x
+    sta NUSIZ1
+    lda #$46
+    sta COLUP1
+    ldy tmp2
+    ldx #5
+.digit
+    sta WSYNC               ; H26-H30
+    lda StoneCtr,y
+    sta GRP0
+    lda hp
+    cmp #$C0
+    lda #0
+    bcs .noHeart
+    lda HeartGfx-1,x
+.noHeart
+    sta GRP1
+    iny
+    dex
+    bne .digit
+    beq .below
+HeartCopies:
+    .byte 3, 1, 0, 0
+.nothing
     ldx #8
 .blank
     sta WSYNC               ; H23-H30
     dex
     bne .blank
+.below
     sta WSYNC               ; first line below the picture
+    lda #0
+    sta GRP0
+    sta GRP1
     lda #2
     sta VBLANK
     lda #T_OVER             ; the overscan's timer starts here: the way back to bank 0 takes a while
     sta TIM64T
+    sta TIM64T              ; twice on purpose: a write on the cycle the old, expired timer wraps leaves the timer
+                            ; counting one per cycle (a 6532 quirk) and the frames come out long. Never remove one
     rts                     ; back to bank 0 (MainLoop), which goes on with the overscan
 
 ; ------------------------------------------------------------------ positioning

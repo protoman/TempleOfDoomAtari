@@ -46,12 +46,16 @@ fx          ds 10       ; screen x minus BIAS, so that 0 can mean "no item".   o
 fr0         ds 7        ; room row, slots 1-7
 fr          = fr0-1     ; (slot 0 has none: it never draws)
 gate        ds 1
-torch       ds 1
-won         ds 1
+seed        ds 1        ; the forest: decides which bushes hide the stones. 0 = not decided yet
+stones      ds 1        ; bits 0-4: which of the five have been found, bits 5-7: how many are in the door's slots
 noKey       ds 1        ; 1: no SaveKey in the right port. Passwords instead of saves, items load from the ROM
 talk        ds 1        ; the id of the person he just touched, until the frame boundary handles it (Overscan)
 mk          ds 5        ; the plane: its 4 slot rows, index 1-4 (0 stays 0 = no marker). Bit 1 = left marker closed, bit 2 = right
 gst         ds 1        ; the plane: the guard's move. Bits 0-3 frames left, bits 4-5 direction (right, left, up, down)
+hp          = gst       ; the forest: bits 6-7 hits taken, bits 0-5 how much longer he can't be hit again (2 frames each)
+snakeY      = mk+3      ; the forest: the snake's line, 0-159; from 160 up it is waiting to come in
+snakeX      = mk+4      ; and its x, 0 = none picked yet
+snakePose   = mk+2      ; and which of its 7 animation frames is showing
 ghostT      = mk+3      ; the cemetery: frames left of the ghost's blinking
 tombs       = mk+4      ; and which tombs have been checked
 mazeSeq     = mk+1      ; the maze: the four ways out, 2 bits each, first one lowest (0 up, 1 down, 2 left, 3 right)

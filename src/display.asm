@@ -5,6 +5,13 @@
 ; ==============================================================================
 
 Display subroutine
+    IF MAPSET == 1
+    lda iter                ; the HUD cursor waits on the stack while the room is drawn: its two bytes hold the
+    pha                     ; snake's graphics pointer meanwhile
+    lda dropR
+    pha
+    jsr SnakePtr
+    ENDIF
     jsr VBlankWork
 .wait
     lda INTIM
@@ -13,25 +20,18 @@ Display subroutine
 
 ; ------------------------------------------------------------------ vertical blank
 VBlankWork subroutine
-    ldx torch
-    lda ColPF,x
+    lda ColPF
     sta COLUPF
-    lda ColBG,x
+    lda ColBG
     sta COLUBK
-    lda won
-    beq .notWon
-    lda frame
-    sta COLUBK
-.notWon
     lda #COL_PLAYER
     sta COLUP0
     lda #COL_ITEM
     sta COLUP1
-    lda #0
-    sta NUSIZ1
     lda #SHOT_W
     sta NUSIZ0              ; player 0 single, missile 0 as wide as the shot
     lda #0
+    sta NUSIZ1
     sta VDELP0
     sta VDELP1
     sta ENAM0
@@ -44,6 +44,20 @@ VBlankWork subroutine
     sta PF2
     lda #1
     sta CTRLPF              ; reflected playfield
+    lda room
+    sec
+    sbc #ROOM_FOREST1
+    cmp #8
+    bcs .solid
+    lda hp                  ; just bitten: he blinks while he can't be bitten again
+    and #$3F
+    beq .solid
+    lda frame
+    and #4
+    beq .solid
+    lda #$D0
+    sta COLUP0
+.solid
     lda face
     sta REFP0
     ldx #2                  ; stand, unless he stepped this frame
@@ -113,7 +127,7 @@ VBlankWork subroutine
     lda room
     sec
     sbc #ROOM_VILLAGE
-    cmp #16
+    cmp #17
     bcs .noVillage
     tax
     cmp #ROOM_STORE-ROOM_VILLAGE
@@ -147,7 +161,29 @@ VBlankWork subroutine
     ldy #4                  ; mk bit 2: the kernel shifts it into ENABL
 .noPlug
     sty mk+1
+    lda room
+    sec
+    sbc #ROOM_FOREST1
+    cmp #7
+    bcs .noVillage
+    lda #$05                ; bushes: the playfield is in front of the sprites
+    cpy #0
+    beq .front
+    lda #$25
+.front
+    sta CTRLPF
 .noVillage
+    IF MAPSET == 1
+    lda fid+N_SLOTS         ; the snake's x is the same on all its rows: placed here, with this HMOVE. Repositioning in
+    cmp #ID_SNAKE           ; the picture would leave HMOVE's black dash on the left wall, moving down with it
+    bne .noSnake
+    lda snakeX
+    clc
+    adc #BIAS
+    ldx #1
+    jsr PosObj
+.noSnake
+    ENDIF
     sta WSYNC
     sta HMOVE
     sta WSYNC
@@ -161,7 +197,7 @@ VBlankWork subroutine
     lda #0
     sta row
     sta row8
-    PREP
+    PREP 0
     lda nIptr
     sta iptr
     lda nIptr+1
@@ -186,7 +222,7 @@ VBlankWork subroutine
     include "kernel.asm"
 
 ; ---- room and sprites (generated from art/)
-    include "../gen/room.inc"
+    include "../gen/maps.inc"
 
 ; The shot: the enable bit (bit 1) of ENAM0 for each screen line, read through a pointer offset by the shot's top line,
 ; like the player. Two lines on, zeros around; with shy = 160 the room only ever reads the zeros.
@@ -200,17 +236,6 @@ PlayerLo:                   ; walk A, walk B, stand
 PlayerHi:
     .byte >PlayerGfx, >PlayerGfx2, >PlayerGfx3
 
-
-; Mayapore, by room: walls, ground, and the closed side exit to plug (0 none, 1 left, 2 right)
-VilPF:
-    .byte $C6, $24, $1A, $28, $64, $A6, $06, $0C
-    ds 8, $C4
-VilBG:
-    .byte $E2, $00, $42, $F2, $00, $00, $D0, $E4
-    ds 8, $D0
-VilBall:
-    .byte 1, 0, 0, 2, 1, 0, 0, 2
-    .byte 1, 0, 0, 2, 1, 0, 0, 2
 
 ; dark room, then lit by the torch
 ColPF:
@@ -227,9 +252,59 @@ IdColor:
     .byte $8E, $8E, $8E, $8E, $8E, $8E, $0E, $C8        ; 11-18: people, guard, priest, mayor
     .byte $0A, $0E, COL_ITEM, COL_ITEM, $00             ; 19-23: statue, ghost, the store's goods, the passage
     .byte $0A, $0E, COL_ITEM, COL_ITEM, $00             ; 24-28: their lower halves
-    ds $40-29, 0
+    .byte $04                                           ; 29: an empty slot (LIT: a stone is in it)
+    .byte $1C, $1C                                      ; 30-31: a snake
+    ds $40-32, 0
     ds 19, COL_ITEM                                     ; the same ids, LIT
     .byte $0A, $02, COL_ITEM, COL_ITEM, $00
     .byte $0A, $02, COL_ITEM, COL_ITEM, $00
+    .byte $0E
+
+HeartGfx:                   ; bottom line first
+    .byte $10, $38, $7C, $FE, $6C
 
     include "../gen/sprites.inc"
+
+; (after the sprites: ahead of them there is no room to spare before their page)
+; Mayapore, by room: walls, ground, and the closed side exit to plug (0 none, 1 left, 2 right)
+VilPF:
+    .byte $C6, $24, $1A, $28, $64, $A6, $06, $0C
+    ds 7, $C4
+    .byte $18, $06
+VilBG:
+    .byte $E2, $00, $42, $F2, $00, $00, $D0, $E4
+    ds 8, $D0
+    .byte $00
+VilBall:
+    .byte 1, 0, 0, 2, 1, 0, 0, 2
+    .byte 1, 0, 0, 2, 1, 0, 0, 2, 0
+
+
+    IF MAPSET == 1
+; the snake: iter/dropR = its animation frame, offset so that Y (the screen line) indexes it. snakeY + 2 is its top line.
+SnakePtr subroutine
+    ldx snakePose
+    lda frame
+    and #15
+    bne .same
+    dex                     ; the frames are played last to first
+    bpl .in
+    ldx #6
+.in
+    stx snakePose
+.same
+    lda SnakeLo,x
+    sec
+    sbc snakeY
+    sta iter
+    lda SnakeHi,x
+    sbc #0
+    sta dropR
+    rts
+; where each frame's first line is (see gen.py), less the 2 lines the snake starts below snakeY
+SnakeLo:
+    .byte <(ItemGfx+119), <(ItemGfx+142), <(ItemGfx+279), <(ItemGfx+199), <(ItemGfx+247), <(ItemGfx+302), <(ItemGfx+325)
+SnakeHi:
+    .byte >(ItemGfx+119), >(ItemGfx+142), >(ItemGfx+279), >(ItemGfx+199), >(ItemGfx+247), >(ItemGfx+302), >(ItemGfx+325)
+    ENDIF
+

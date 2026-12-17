@@ -153,6 +153,11 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
     bne .live
     jmp .next
 .live
+    and #$1E
+    cmp #ID_SNAKE
+    bne .object
+    jmp .next               ; snakes look after themselves (SnakeStep)
+.object
     lda fx,x
     clc
     adc #BIAS
@@ -259,6 +264,8 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
     cmp #ID_GHOST           ; the ghost, the passage and the store's goods do their own thing
     beq .next
     cmp #ID_HOLE
+    beq .next
+    cmp #ID_SLOT
     beq .next
     cmp #ID_BIGWHIP
     beq .next
@@ -389,12 +396,8 @@ UseItem subroutine
 .aimed
     lda #SHOT_STEPS_G
     jmp ShotStart
-.torch                      ; single use
-    lda torch
-    eor #1
-    sta torch
-    jsr Spend
-    lda #SFX_USE
+.torch
+    lda #SFX_OK
     jmp PlaySfx2
 .key
     lda gate
@@ -1203,15 +1206,25 @@ VillageStep subroutine
 .walkJ
     jmp Walkers
 .leftSide
+    lda py                  ; out only through the gap: the wall above and below it is as near the edge
+    sec
+    sbc #66
+    cmp #13
+    bcs .noWay
     lda VilExits,x
     and #BTN_LEFT
     bne .left
-    lda #6                  ; no way out on this side
+.noWay
+    lda #6                  ; no way out here
     sta px
     sta opx
     jmp Walkers
 .up
     lda room
+    cmp #ROOM_MINE
+    bne .upRow
+    lda #ROOM_FOREST8+4     ; back out through the temple door
+.upRow
     sec
     sbc #4
     ldx #77
@@ -1219,6 +1232,12 @@ VillageStep subroutine
     bne .go
 .down
     lda room
+    cmp #ROOM_FOREST8
+    bne .downRow
+    lda #1                  ; through the temple door: the forest is done, save (or show the password)
+    sta saveStep
+    lda #ROOM_MINE-4
+.downRow
     clc
     adc #4
     ldx #77
@@ -1255,6 +1274,9 @@ Walkers subroutine
     lda frame
     and #3
     bne .rts
+    lda room
+    cmp #ROOM_FOREST1
+    bcs .rts                ; nobody walks in the forest, and the frames there are busy enough
     ldx #N_SLOTS
 .slot
     lda fid,x
@@ -1302,6 +1324,7 @@ Walkers subroutine
 VilExits:                   ; the side exits, by room: the village, then the forest
     .byte BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT, BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT
     .byte BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT, BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT
+    .byte 0
 
 ; ---- the coin: everybody in a village room talked to, in one visit, and it appears (unless there is one already)
 CoinTalk subroutine         ; after a dialog; `talk` still says who. C=1: everybody has been heard and no coin is here

@@ -50,7 +50,6 @@ tPtr    = pptr          ; six pointers, 12 bytes: pptr, iptr, nIptr, icon 0-5
 
 ; ---- messages. X = message id. Up to three lines, 2x high, centred.
 MSG_PW      = 1
-MSG_OVER    = 3
 MSG_SAVED   = 2
 
 ; Show message `msg` for Y frames (0 = until RESET is pressed). The loop is here so that the
@@ -260,19 +259,19 @@ Blank subroutine            ; X lines of nothing
 
     include "../gen/text.inc"
 
-TxLo:   .byte 0, <TxPassword, <TxStart, 0, <TxSaved, <TxTitle1, <TxTitle2, <TxCopy1, <TxCopy2, <TxGameOver, <TxPressFire, <TxNewGame, <TxContinue
-TxHi:   .byte 0, >TxPassword, >TxStart, 0, >TxSaved, >TxTitle1, >TxTitle2, >TxCopy1, >TxCopy2, >TxGameOver, >TxPressFire, >TxNewGame, >TxContinue
+TxLo:   .byte 0, <TxPassword, <TxStart, 0, <TxSaved, <TxTitle1, <TxTitle2, <TxCopy1, <TxCopy2, <TxPressFire, <TxNewGame, <TxContinue
+TxHi:   .byte 0, >TxPassword, >TxStart, 0, >TxSaved, >TxTitle1, >TxTitle2, >TxCopy1, >TxCopy2, >TxPressFire, >TxNewGame, >TxContinue
 TX_PASSWORD = 1
 TX_START    = 2
-TX_FIRE     = 10
-TX_NEWGAME  = 11
-TX_CONTINUE = 12
+TX_FIRE     = 9
+TX_NEWGAME  = 10
+TX_CONTINUE = 11
 
-;              (none) PW    SAVED OVER
+;              (none) PW    SAVED
 ; INTIM value at which the text starts: 227 - lines*76/64, so the text sits where Blank put it
-MsgWait: .byte 0,     150,   143,   132
-MsgTop: .byte 0,      64,    70,    80
-MsgCol: .byte 0,      $0E,   $C8,   $46
-MsgL1:  .byte 0,      1,     4,     9
-MsgL2:  .byte 0,      0,     0,     10
-MsgL3:  .byte 0,      0,     0,     0
+MsgWait: .byte 0,     150,   143
+MsgTop: .byte 0,      64,    70
+MsgCol: .byte 0,      $0E,   $C8
+MsgL1:  .byte 0,      1,     4
+MsgL2:  .byte 0,      0,     0
+MsgL3:  .byte 0,      0,     0
