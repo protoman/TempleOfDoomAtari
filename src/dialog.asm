@@ -4,6 +4,26 @@
 ;   msg = DLG_something, FAR DIALOG_BANK, DialogShow     shows it until fire is pressed and let go
 ; ==============================================================================
 
+; P0 at 55, P1 at 63, three close copies each, vertical delay (3 lines). A macro as well, for the message: that is the
+; deepest place in the stack of the whole game, and one level less there is worth a few bytes.
+    MAC DSETUPTEXT
+    lda #3
+    sta NUSIZ0
+    sta NUSIZ1
+    sta VDELP0
+    sta VDELP1
+    lda #55
+    ldx #0
+    jsr DTxPosObj
+    lda #63
+    ldx #1
+    jsr DTxPosObj
+    sta WSYNC
+    sta HMOVE
+    sta WSYNC
+    sta HMCLR
+    ENDM
+
 DialogShow subroutine  ; message `msg` until fire is pressed (after 20 frames) and let go again; the sound keeps going
     lda #0
     sta dropR
@@ -82,7 +102,7 @@ DMessageRest subroutine      ; ... and the rest: the timer says when the text st
     cmp INTIM
     bcc .top
     sta WSYNC
-    jsr DSetupText
+    DSETUPTEXT
     ldx msg
     lda DlgL1,x
     jsr DDrawLine
@@ -121,23 +141,8 @@ DDrawLine subroutine         ; A = string id, 0 = none
 .none
     rts
 
-; P0 at 55, P1 at 63, three close copies each, vertical delay (3 lines)
 DSetupText subroutine
-    lda #3
-    sta NUSIZ0
-    sta NUSIZ1
-    sta VDELP0
-    sta VDELP1
-    lda #55
-    ldx #0
-    jsr DTxPosObj
-    lda #63
-    ldx #1
-    jsr DTxPosObj
-    sta WSYNC
-    sta HMOVE
-    sta WSYNC
-    sta HMCLR
+    DSETUPTEXT
     rts
 
     align 32                ; the loop must not cross a page

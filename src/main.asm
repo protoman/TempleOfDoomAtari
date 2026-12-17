@@ -196,6 +196,7 @@ farVec      = nIptr     ; dead outside the picture and the vblank
     STUB 2
     BANK 3                  ; the river mini-game: its own kernel and frame loop
     include "river.asm"
+    include "temple.asm"
     echo "bank 3 ends at", .
     IF . > $FFE0
         ERR "bank 3 is full"

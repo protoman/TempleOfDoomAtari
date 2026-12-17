@@ -224,8 +224,36 @@ VBlankWork subroutine
     asl
     ora gate
     tax
-    lda VariantBase,x
-    sta rowG
+    lda VariantBase,x       ; the number of the list: its address is RoomRows + 20 * that
+    sta rowPtr
+    lda #0
+    sta rowPtr+1
+    asl rowPtr
+    rol rowPtr+1
+    asl rowPtr
+    rol rowPtr+1
+    ldx rowPtr              ; 4 times it
+    asl rowPtr
+    rol rowPtr+1
+    asl rowPtr
+    rol rowPtr+1            ; 16 times it
+    txa
+    clc
+    adc rowPtr
+    tax
+    lda rowPtr+1
+    adc #0
+    sta rowPtr+1
+    txa
+    clc
+    adc #<RoomRows
+    sta rowPtr
+    lda rowPtr+1
+    adc #>RoomRows
+    sta rowPtr+1
+    ldy #0
+    lda (rowPtr),y
+    sta rowD
     lda #0
     sta row
     sta row8

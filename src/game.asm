@@ -85,15 +85,7 @@ MainLoop subroutine
     lda saveStep
     ora talk
     bne .noForest
-    lda dropR               ; (the HUD's cursor lives in these two until the picture is drawn)
-    pha
-    lda iter
-    pha
-    jsr ForestStep
-    pla
-    sta iter
-    pla
-    sta dropR
+    jsr ForestStep          ; (it uses iter and dropR, where the HUD's cursor lives: HudPrep comes again below)
 .noForest
     lda room
     cmp #ROOM_DINNER
@@ -101,15 +93,7 @@ MainLoop subroutine
     lda saveStep
     ora talk
     bne .noDinner
-    lda dropR
-    pha
-    lda iter
-    pha
     jsr DinnerStep
-    pla
-    sta iter
-    pla
-    sta dropR
 .noDinner
     lda room
     cmp #ROOM_BELL
@@ -117,16 +101,9 @@ MainLoop subroutine
     lda saveStep
     ora talk
     bne .noTemple
-    lda dropR
-    pha
-    lda iter
-    pha
-    FAR 2, TempleStep
-    pla
-    sta iter
-    pla
-    sta dropR
+    FAR 3, TempleStep
 .noTemple
+    jsr HudPrep             ; after the steps above: they may take iter and dropR, and give or take an item
     lda #<Display           ; vblank setup and the whole picture, from the bank with this room's maps
     sta farVec
     lda #>Display

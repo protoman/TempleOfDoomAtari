@@ -31,12 +31,16 @@ def pf(row, gate_open):
     return pf0, pf1, pf2
 
 
-# Every room is a "variant" of 20 rows in the three tables, a room with a gate has a second one with the gate open.
-# The kernel reads them straight from ROM, indexed by a row counter that starts at the variant's base: no RAM copy.
-# One byte of index means about 12 variants a bank, so there are three sets: the display is assembled once with each
-# (-DMAPSET=0 / 1 / 2): set 1, the forest, becomes bank 4 and set 2, the temple, bank 7 (tools/splice.py).
+# Every room is a "variant" of 20 rows, a room with a gate has a second one with the gate open. A variant is a list of 20
+# bytes, each naming a row in a dictionary of the distinct rows (PF0, PF1, PF2, which the kernel reads straight from ROM);
+# rooms have a lot of rows in common, so this is a lot smaller than three bytes a row. The low nibble of PF0 is not
+# wired to anything: it carries the marker for that row (the plane's slot markers, the plug of a closed side exit).
+# The kernel finds the list through a pointer that the vblank sets. There are three sets of maps because the display
+# is assembled once with each (-DMAPSET=0 / 1 / 2): set 1, the forest, becomes bank 4 and set 2, the temple, bank 7
+# (tools/splice.py).
 MARKS = {"plane": [3, 7, 11, 15]}      # kernel row A of each slot row (the plane's markers)
-zoned = ("village", "bar", "temple", "common", "mayor", "store", "cemetery", "square", "forest")
+zoned = ("village", "bar", "temple", "common", "mayor", "store", "cemetery", "square", "forest",
+         "dinner", "bell", "library", "hall")
 def mapset(n):
     return 1 if n.startswith("forest") else 2 if n in ("dinner", "bell", "gallery", "ritual", "dungeon", "library", "hall") else 0
 def emit(f, which):
@@ -53,32 +57,46 @@ def emit(f, which):
             if gated:
                 variants.append([pf(x.replace("b", "#").replace("p", "#"), True) for x in r])
         o = owner[key]
-        at[n] = [o * 20, (o + gated) * 20]
+        at[n] = [o, o + gated]
         if n == "plane":
             marks[o] = {row_a + 1: t for t, row_a in enumerate(MARKS["plane"], 1)}
-        elif n.startswith(zoned) and r[9][0] == ".":
+        elif n.startswith(zoned) and r[9][0] in ".G":
             marks[o] = {9: 1, 10: 1, 11: 1}    # the ball over a closed side exit: rows 9 and 10
             marks[o + gated] = marks[o]        # ... with the gate open too
     test = which == 0
-    assert (len(variants) - (2 if test else 0)) * 20 <= 240, f"map set {which}: the kernel indexes the room tables with one byte"
+    n_real = owner[tuple(rooms["testroom"])] if test else len(variants)
+    assert n_real + (2 if test else 0) == len(variants) or not test, "the test room must come last in its set"
+    assert len(variants) < 64, f"map set {which}: the variant number is multiplied by 20 in one byte pair"
     base = [x for n in rooms for x in at[n]]
-    f.write("VariantBase:                ; indexed by room * 2 + gate\n    .byte " + ",".join(str(b) for b in base) + "\n")
-    n_real = owner[tuple(rooms["testroom"])] if test else -1
-    for name, i in (("RoomPF0", 0), ("RoomPF1", 1), ("RoomPF2", 2)):
+    f.write("VariantBase:                ; indexed by room * 2 + gate: the number of the list of 20 rows (see RoomRows)\n    .byte " + ",".join(str(b) for b in base) + "\n")
+    # The marker of entry k is read at line 5 of row k-1: the kernel has already moved on to the next row's entry.
+    entries, index = [], {}
+    def row_no(vi, k):
+        e = variants[vi][k] + (marks.get(vi, {}).get(k, 0),)
+        if e not in index:
+            index[e] = len(entries)
+            entries.append(e)
+        return index[e]
+    lists = [[row_no(vi, k) for k in range(20)] for vi in range(len(variants))]
+    main_rows = len({e for vi in range(n_real) for e in [variants[vi][k] + (marks.get(vi, {}).get(k, 0),) for k in range(20)]})
+    assert entries[0][3] == 0, "entry 0 is what the kernel reads past the end of the last list: no marker"
+    assert len(entries) < 256
+    f.write("RoomRows:\n")
+    for vi, l in enumerate(lists):
+        if vi == n_real and test:
+            f.write("    IF START_ROOM == ROOM_TESTROOM\n")
+        f.write("    .byte " + ",".join(map(str, l)) + "\n")
+    if test:
+        f.write("    ENDIF\n")
+    f.write("    .byte 0                 ; (what line 5 of the last row reads)\n")
+    for name, i in (("DictPF0", 0), ("DictPF1", 1), ("DictPF2", 2)):
         f.write(f"{name}:\n")
-        for vi, v in enumerate(variants):
-            if vi == n_real:
+        for k, e in enumerate(entries):
+            if test and k == main_rows:
                 f.write("    IF START_ROOM == ROOM_TESTROOM\n")
-            for row in v:
-                f.write(f"    .byte ${row[i]:02X}\n")
-        if test:
+            f.write(f"    .byte ${(e[0] | e[3]) if i == 0 else e[i]:02X}\n")
+        if test and len(entries) > main_rows:
             f.write("    ENDIF\n")
-    # The markers / the plug are switched at line 5 of every row by this table, read with the row counter AFTER line 3
-    # incremented it: entry k belongs to row k-1.
-    f.write("RoomMk:\n")
-    for vi in range(len(variants)):
-        ent = [marks.get(vi, {}).get(k, 0) for k in range(20)]
-        f.write("    .byte " + ",".join(map(str, ent)) + "\n")
 
 with open(out / "room.inc", "w") as f:
     f.write("; generated by tools/gen.py from art/rooms.txt, do not edit\n")

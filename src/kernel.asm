@@ -27,12 +27,12 @@ RowStart                    ; ---- line 0: new row
     sta WSYNC
     sta GRP0
     stx GRP1
-    ldx rowG                ; the row in the tables of this room (and gate state): row + the variant's base
-    lda RoomPF0,x
+    ldx rowD                ; this row in the dictionary of rows (its PF0 also has the row's marker in the low bits)
+    lda DictPF0,x
     sta PF0
-    lda RoomPF1,x
+    lda DictPF1,x
     sta PF1
-    lda RoomPF2,x
+    lda DictPF2,x
     sta PF2
     SHOTLINE                ; line 0 (after the playfield: it is the most urgent thing in the line)
     iny
@@ -52,7 +52,11 @@ Line3
     stx GRP1
     SHOTLINE
     inc row
-    inc rowG
+    sty rowD                ; the next row's dictionary row, from the room's list: Y is kept in rowD meanwhile
+    ldy row
+    lda (rowPtr),y
+    ldy rowD
+    sta rowD
     lda row8
     clc
     adc #8
@@ -68,8 +72,9 @@ Line3
     sta GRP0
     stx GRP1
     SHOTLINE
-    ldx rowG                ; rowG was incremented at line 3: this is the entry of the NEXT row's number
-    lda RoomMk,x            ; (see gen.py): 0 = off, 1-4 = the slot row whose markers are on from here
+    ldx rowD                ; rowD is the NEXT row's already (line 3): its marker, in the low bits of its PF0
+    lda DictPF0,x           ; (see gen.py): 0 = off, 1-4 = the slot row whose markers are on from here
+    and #15
     tax
     lda mk,x                ; bit 1 = left marker closed (ENAM1 reads bit 1), bit 2 = right (shifted into bit 1: ENABL)
     sta ENAM1               ; the left one is switched after its pixel has gone by (x 12): a line later than the ball

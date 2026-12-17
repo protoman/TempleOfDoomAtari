@@ -125,7 +125,7 @@ SkRecv subroutine           ; receive into A; C=1 on entry: NACK (last byte)
 
 ; Open a transfer at address A (high), X (low). The chip does not answer while it finishes a
 ; write (a few ms), so the control byte is retried. C=1: no key.
-SkOpenW subroutine
+    MAC SKOPENW             ; A, X = address: start a write at it. C=1: the chip did not answer. A macro: one level less on the stack of a save.
     sta tmp
     stx tmp2
     lda #250
@@ -145,18 +145,19 @@ SkOpenW subroutine
     dec SkL
     bne .try
     sec
-    rts
+    jmp .opened
 .acked
     lda tmp
     jsr SkSend
     lda tmp2
     jsr SkSend
     clc
-    rts
+.opened
+    ENDM
 
 SkGet subroutine            ; A, X = address, Y = length (<= 8) -> SkBuf. C=1: failed
     sty SkN
-    jsr SkOpenW
+    SKOPENW
     bcs .rts
     jsr SkRestart
     lda #SK_CTRL_R
@@ -181,7 +182,7 @@ SkGet subroutine            ; A, X = address, Y = length (<= 8) -> SkBuf. C=1: f
 
 SkPut subroutine            ; A, X = address, Y = length (<= 8, inside one page) <- SkBuf
     sty SkN
-    jsr SkOpenW
+    SKOPENW
     bcs .rts
     ldy #0
 .write
@@ -204,7 +205,7 @@ SkPut subroutine            ; A, X = address, Y = length (<= 8, inside one page)
 SkDetect subroutine         ; C=1: no SaveKey
     lda #>SK_HDR
     ldx #<SK_HDR
-    jsr SkOpenW
+    SKOPENW
     bcs .rts
     jsr SkStop
     clc

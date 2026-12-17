@@ -19,7 +19,8 @@ tmp         ds 1
 tmp2        ds 1
 mptr        = tmp       ; the shot's pattern pointer (tmp, tmp2): set last in the vblank, used by the room lines only
 rowItem     ds 21       ; per room row: floor slot drawn there, 0 = none (+1 spare)
-rowG        ds 1        ; row + base of this room's tables (see VariantBase): what the kernel indexes the playfield with
+rowD        ds 1        ; the dictionary row of the row being drawn (and, from line 3 on, of the next one: see RoomRows)
+rowPtr      ds 2        ; the room's list of 20 dictionary rows, indexed by `row`
 
 ; ---- game
 frame       ds 1
