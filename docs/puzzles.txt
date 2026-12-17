@@ -165,7 +165,8 @@ Hidden Items in the Zone
     # here we get back the idol (stone) stolen from the village. The Dungeon is then the escape from the temple.
     # order: jungle door <-> dinner room <-> bell room <-> dark gallery <-> ritual room <-(ladder)-> Dungeon
     # the player can always come back:
-        # solved rooms stay solved (kept in the save and in the password)
+        # solved rooms stay solved: one progress number (how far you got) keeps the passages open and the puzzles off.
+          That number is all that the save and the password keep of a zone
         # game over restarts the zone from the jungle door, but keeps the rooms already solved
 
     Rooms:
@@ -177,7 +178,7 @@ Hidden Items in the Zone
                 # a snake (lose a heart)
                 # the green beetle (optional)
                 # the key, which opens the exits
-            # the beetle stays available: you can come back later and keep lifting lids
+            # once the room is done, if you did not get the beetle, it just appears on the ground when you come back
               (it is a tip for the insect puzzle in the Dungeon, which must be beatable without it)
 
         # Bell room
