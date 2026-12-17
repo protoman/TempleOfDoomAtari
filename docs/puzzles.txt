@@ -163,7 +163,16 @@ Hidden Items in the Zone
 - Temple Zone
     #ZONE
     # here we get back the idol (stone) stolen from the village. The Dungeon is then the escape from the temple.
-    # order: jungle door <-> dinner room <-> bell room <-> dark gallery <-> ritual room <-(ladder)-> Dungeon
+    # layout:
+            jungle door
+                 |
+            Dinner room --- Library
+                 |             |
+            Hall of Idols --- Bell Chamber
+                 |
+            Dark Gallery
+                 |
+            Ritual room --(ladder)-- Dungeon
     # the player can always come back:
         # solved rooms stay solved: one progress number (how far you got) keeps the passages open and the puzzles off.
           That number is all that the save and the password keep of a zone
@@ -181,12 +190,19 @@ Hidden Items in the Zone
             # once the room is done, if you did not get the beetle, it just appears on the ground when you come back
               (it is a tip for the insect puzzle in the Dungeon, which must be beatable without it)
 
+        # Library
+            # six shelves to search: two have a snake, one has the revolver, the others nothing
+
         # Bell room
             # Simon says, with 4 bells, one in each corner, each with its own color and note
             # the room plays 3 notes, then 4, then 5. Finishing the 5 opens the door
             # a wrong bell costs a heart and replays the current round
             # the flute replays the sequence, if you forgot it
             # reward: the Camera
+
+        # Hall of Idols
+            # four statues, all have to look at the altar. Touching one turns it and the next one clockwise
+            # they only move after the bells are done. Solving it opens the way down to the Dark Gallery
 
         # Dark Gallery
             # pitch black, with pits in the floor
