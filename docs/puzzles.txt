@@ -19,6 +19,7 @@
 
 - Airplane
     # just relax
+    # find the raft.
 
 - Himalayan Rafting
     # like ski
@@ -28,18 +29,157 @@
     # correct route plays beep, incorrect plays bump
 
 - Mayapore village
+    #ZONE
     # talk?
+    # how to get money?
+    # market
+    # whip
+    # revolver
+    # 8 rooms (4x2 format)
 
-- Market
-    # buy items, similar to Raiders
+
+##############################################################################################################################################################################################
+OK, let's start building our first zone, the Mayapore village.
+
+Zone structure:
+####
+####
+
+The rooms will have small exits on the direction they have other rooms, so they are not 100% symmetric,
+but teach exit will be two tiles, to make it easier, for example, this has exists on left and bottom:
+########################################
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+.......................................#
+.......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+###################..###################
+You can generate the room colors and layout following the description.
+The ones not yet described, leave as empty for now, we can do it later.
+
+==============================================================================================================
+
+Mayapore village rooms (left to right, first row to second):
+
+- Village entrance (start point)
+
+- Bar
+    # equal to the nightclub room, minus the minigame itself.
+    # bartender tells: THERE IS A CURSE IN THIS TOWN
+    # people in table say: I AM DRINKING TO FORGET or DAMN CURSE!
+
+- Temple
+########################################
+#.....................P................#
+#......................................#
+#####..##########################..#####
+#......................................#
+#......................................#
+#...................C..................#
+#....########....######....########....#
+#......................................#
+........................................
+........................................
+#.......C..............................#
+#....########....######....########....#
+#.................C....................#
+#......................................#
+#.............................C........#
+#....########....######....########....#
+#..........C...........................#
+#......................................#
+###################..###################
+    # there is a priest (P) that says: CURSE CAME FROM TEMPLE. The priest moves left/right.
+    # people (C) in benches say: I PRAY FOR CURSE LIFT or REPENT YOUR SINS!
+
+- Common House
+    # a bonfire in the center, 4 citizen walking around
+    # they say: IT IS COZY HERE and I AM FRIGHTENED
+
+- Mayor House
+    # the Mayor and a couple of citizens here.
+    # the mayor says CURSE STARTED WHEN SANKARA STONE WAS STOLEN
+    # citizen says: WHO STOLE IT IS EVIL and WHERE IT COULD BE?
+
+
+==============================================================================================================
+Continuing with the village rooms:
+- Store
+    # can buy flute and whip
+    # flute starts a music that makes you invulnerable to snakes (TBD)
+    # room have one item (a big version of it) in each side of the screen
+    # using the coin item while touching it, replaces the coin by that item
+        # makes a beep confirming the transaction
+
+- Cemetery
+    # tombs
+    # you can check each tombs
+    # some will spawn a ghost (with a delay of 1.5 seconds while he blinks and do no damage and do not move) that will chase you
+    # one of them have a key item (TBD)
+
+- Main Square
+    # has a fountain with a statue in the center
+    # a few benches
+    # 3 citizens speaking: WELCOME TO MAYAPORA, THIS WAS A GOOD PLACE and I MISS PEACEFUL DAYS.
+
+
+Let's also add trees to the entrance:
+
+==============================================================================================================
+Hidden Items in the Zone
+==============================================================================================================
+- Revolver
+- Shovel
+
+############################################################################
+
 
 - Jungle (8 rooms)
+    #ZONE
     # find the 5 hidden stones
     # hidden behind bushes and trees
+    # same graphics as in the forest maze, but the exits might be blocked for one direction:
+######..............
+######..............
+####.....####.......
+##......######......
+.......########.....
+.......########.....
+........######......
+.........####.......
+....................
+....................
+....................
+....................
+....................
+..........####......
+.........######.....
+........########....
+##......########....
+####.....######.....
+######....####......
+######..............
 
 - dinner (?)
+    # table, needs to find a key, similar to the plane mini-game, just a different PF
+    # (optional) get the green beetle
+    # leave by the exit that opens when you find the key
 
 - ritual (?)
+    #ZONE
 
 - Insect puzzle
     # roof goes down, giving you limited time
@@ -52,3 +192,12 @@
 
 - Crossing:
     # cut the rope in time
+
+Items:
+    Whip: shots a short-range projectile that goes away and back to the player, like a boomerang. It can kill enemies, and only shots left and right
+    Revolver: shots a long-range projectile that can kill enemies, fires in the last used direction player moved, including diagonals
+    Hidden Stones: opens a door to the temple when you have all of them.
+    Raft: needed for the mini-game only. Excluded once it is done.
+    Green Beetle: shows the correct switch in the insect room. Vanishes once used.
+    Camera:
+    Machete: Cuts the rope in the bridge at the ending. Otherwise the enemy reach you and you die.
