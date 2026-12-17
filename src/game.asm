@@ -196,7 +196,7 @@ OverscanTimed               ; (the display has started the timer itself)
     lda room
     sec
     sbc #ROOM_FOREST1
-    cmp #ROOM_DUNGEON-ROOM_FOREST1+1        ; the forest and the temple
+    cmp #ROOM_HALL-ROOM_FOREST1+1        ; the forest and the temple
     bcs .alive
     lda hp
     cmp #$C0
@@ -316,10 +316,7 @@ Logic subroutine
     jmp .after2
 .zones
     cmp #ROOM_BELL
-    bcc .notDeep
-    cmp #ROOM_DUNGEON
-    bcc .exitsToo
-.notDeep
+    bcs .exitsToo
     sec
     sbc #ROOM_VILLAGE
     cmp #17                 ; the village, the forest and the dinner room
@@ -371,12 +368,17 @@ ReadInput subroutine
 ; vertical part alone (`probe`), and only the axis that hit is blocked: he slides along the wall at full speed.
 Collide subroutine
     lda room
+    cmp #ROOM_BELL
+    bcs .ball
     sec
     sbc #ROOM_VILLAGE
     cmp #17
+    bcc .ball               ; in the zones the ball is a wall too (it plugs a closed exit)
     lda CXP0FB
-    bcc .withBall           ; in the zones the ball is a wall too (it plugs a closed exit)
     and #$80
+    jmp .withBall
+.ball
+    lda CXP0FB
 .withBall
     and #$C0
     beq .free
@@ -924,16 +926,6 @@ DinnerStep subroutine
     bcc .closed
     lda #1
     sta gate
-    lda py                  ; up from the bell room: between the door and the table
-    cmp #134
-    bne .open
-    lda px
-    cmp #77
-    bne .open
-    lda #136
-    sta py
-    sta opy
-.open
     rts
 .closed
     lda #0

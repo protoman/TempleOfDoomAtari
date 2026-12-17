@@ -54,7 +54,7 @@ VBlankWork subroutine
     lda room
     sec
     sbc #ROOM_FOREST1
-    cmp #ROOM_DUNGEON-ROOM_FOREST1+1        ; the forest and the temple
+    cmp #ROOM_HALL-ROOM_FOREST1+1        ; the forest and the temple
     bcs .solid
     lda hp                  ; just bitten: he blinks while he can't be bitten again
     and #$3F
@@ -134,7 +134,11 @@ VBlankWork subroutine
     lda room
     sec
     sbc #ROOM_VILLAGE
+    IF MAPSET == 2
+    cmp #N_ROOMS-ROOM_VILLAGE   ; (only for the plugs: the colours below the dinner room are set further down)
+    ELSE
     cmp #17
+    ENDIF
     bcs .noVillage
     tax
     cmp #ROOM_STORE-ROOM_VILLAGE
@@ -279,12 +283,16 @@ IdColor:
     ds 7, COL_ITEM                                      ; 2-8: items
     IF MAPSET == 2
     .byte COL_ITEM, $C6                                 ; 9 and 10: the key and a snake, on their plates
-    .byte $42, $C4, $84, $14, $1E, $F6, $0E, $C8        ; 11-14 the bells, 15 the idol, 16 the ladder
+    .byte $42, $C4, $84, $14, $1E, $F6, $0A, $0A        ; 11-14 the bells, 15 the idol, 16 the ladder, 17-18 a statue
     ELSE
     .byte $38, $8E                                      ; 9 bonfire, 10 a person's legs
     .byte $8E, $8E, $8E, $8E, $8E, $8E, $0E, $C8        ; 11-18: people, guard, priest, mayor
     ENDIF
+    IF MAPSET == 2
+    .byte $28, $0E, COL_ITEM, COL_ITEM, $00             ; 19: books
+    ELSE
     .byte $0A, $0E, COL_ITEM, COL_ITEM, $00             ; 19-23: statue, ghost, the store's goods, the passage
+    ENDIF
     .byte $0A, $0E, COL_ITEM, COL_ITEM, $00             ; 24-28: their lower halves
     .byte $04                                           ; 29: an empty slot (LIT: a stone is in it)
     IF MAPSET == 2
@@ -311,9 +319,9 @@ HeartGfx:                   ; bottom line first
 
     IF MAPSET == 2
 TemplePF:                   ; bells, gallery (pits and walls alike), ritual, dungeon
-    .byte $28, $00, $36, $06
+    .byte $28, $00, $36, $06, $F4, $08
 TempleBG:
-    .byte $00, $F4, $00, $00
+    .byte $00, $F4, $00, $00, $00, $00
     ENDIF
 
 ; (after the sprites: ahead of them there is no room to spare before their page)
@@ -328,7 +336,12 @@ VilBG:
     .byte $00
 VilBall:
     .byte 1, 0, 0, 2, 1, 0, 0, 2
+    IF MAPSET == 2
+    .byte 1, 0, 0, 2, 1, 0, 0, 2
+    .byte 1, 0, 2, 0, 0, 0, 2, 1                        ; dinner, test room, bells, gallery, ritual, dungeon, library, hall
+    ELSE
     .byte 1, 0, 0, 2, 1, 0, 0, 2, 0
+    ENDIF
 
 
     IF MAPSET == 1

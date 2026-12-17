@@ -1189,6 +1189,11 @@ VillageStep subroutine
     and #~(BTN_UP|BTN_DOWN)
     sta blocked
 .exits
+    lda room
+    cmp #ROOM_DINNER
+    bcc .grid
+    jmp .temple
+.grid
     lda py
     beq .up
     cmp #143
@@ -1204,7 +1209,8 @@ VillageStep subroutine
     bcc .walkJ
     lda VilExits,x
     and #BTN_RIGHT
-    bne .right
+    beq .walkJ
+    jmp .right
 .walkJ
     jmp Walkers
 .leftSide
@@ -1215,7 +1221,8 @@ VillageStep subroutine
     bcs .noWay
     lda VilExits,x
     and #BTN_LEFT
-    bne .left
+    beq .noWay
+    jmp .left
 .noWay
     lda #6                  ; no way out here
     sta px
@@ -1223,20 +1230,6 @@ VillageStep subroutine
     jmp Walkers
 .up
     lda room
-    cmp #ROOM_BELL
-    bcc .notDeep
-    bne .upOne
-    lda #ROOM_DINNER+4
-    bne .upRow
-.upOne                      ; below the bells the temple's rooms are in a line
-    clc
-    adc #3
-    bne .upRow
-.notDeep
-    cmp #ROOM_DINNER
-    bne .upRow
-    lda #ROOM_FOREST8+4     ; back out through the temple door
-.upRow
     sec
     sbc #4
     ldx #77
@@ -1244,17 +1237,6 @@ VillageStep subroutine
     bne .go
 .down
     lda room
-    cmp #ROOM_BELL
-    bcc .notDeep2
-    sec
-    sbc #3
-    bne .downRow
-.notDeep2
-    cmp #ROOM_DINNER
-    bne .notDinner
-    lda #ROOM_BELL-4
-    bne .downRow
-.notDinner
     cmp #ROOM_FOREST8
     bne .downRow
     lda #1                  ; through the temple door: the forest is done, save (or show the password)
@@ -1268,6 +1250,47 @@ VillageStep subroutine
     adc #4
     ldx #77
     ldy #4
+    bne .go
+; the temple's rooms are not on a grid of four: where each exit goes is in tables
+.temple
+    tax
+    lda py
+    beq .tUp
+    cmp #143
+    bcs .tDown
+    lda px
+    cmp #6
+    bcc .tLeft
+    cmp #152
+    bcs .tRight
+.tNone
+    rts
+.tUp
+    lda TempleUp-ROOM_DINNER,x
+    beq .tNone
+    ldx #77
+    ldy #134
+    cmp #ROOM_DINNER
+    bne .go
+    ldy #136                ; between the door and the table
+    bne .go
+.tDown
+    lda TempleDown-ROOM_DINNER,x
+    beq .tNone
+    ldx #77
+    ldy #4
+    bne .go
+.tLeft
+    lda TempleLeft-ROOM_DINNER,x
+    beq .tNone
+    ldx #147
+    ldy #72
+    bne .go
+.tRight
+    lda TempleRight-ROOM_DINNER,x
+    beq .tNone
+    ldx #9
+    ldy #72
     bne .go
 .left
     lda room
@@ -1295,6 +1318,14 @@ VillageStep subroutine
     sta shn
     sta talk
     rts
+TempleUp:                   ; from the dinner room on: dinner, test room, bells, gallery, ritual, dungeon, library, hall
+    .byte ROOM_FOREST8, 0, ROOM_LIBRARY, ROOM_HALL, ROOM_GALLERY, 0, 0, ROOM_DINNER
+TempleDown:
+    .byte ROOM_HALL, 0, 0, ROOM_RITUAL, 0, 0, ROOM_BELL, ROOM_GALLERY
+TempleLeft:
+    .byte 0, 0, ROOM_HALL, 0, 0, 0, ROOM_DINNER, 0
+TempleRight:
+    .byte ROOM_LIBRARY, 0, 0, 0, 0, 0, 0, ROOM_BELL
 ; ---- the people who walk: both bartenders, the priest, and everybody in the common house. Bit 5 = going left
 Walkers subroutine
     lda frame
@@ -1599,12 +1630,21 @@ TempleStep subroutine
     dec hp
 .calm
     lda room
+    cmp #ROOM_LIBRARY
+    beq .libraryJ
+    bcs .hallJ
     cmp #ROOM_GALLERY
     beq .galleryJ
-    bcc Bells
+    bcc .bellsJ
     jmp Ritual
 .galleryJ
     jmp Gallery
+.bellsJ
+    jmp Bells
+.libraryJ
+    jmp Library
+.hallJ
+    jmp Hall
 
 Hurt subroutine
     lda hp
@@ -1816,19 +1856,46 @@ BellLen subroutine          ; Z=1: every note of this round has been played (or 
     rts
 
 BellNote subroutine         ; A = the bell of note number bells&7
+    lda seed
+    and #15
+    asl
+    tay
     lda bells
     and #7
+    cmp #4
+    bcc .first
+    iny
+    lda #0
+.first
     tax
-    lda seed
-    inx
+    lda Tunes,y
 .shift
     dex
-    beq .got
+    bmi .got
+    lsr
     lsr
     jmp .shift
 .got
     and #3
     rts
+
+Tunes:                      ; five notes, two bits each. No bell three times in a row
+    .byte $36, $00    ; 2 1 3 0 0
+    .byte $48, $00    ; 0 2 0 1 0
+    .byte $3C, $01    ; 0 3 3 0 1
+    .byte $0C, $01    ; 0 3 0 0 1
+    .byte $4C, $00    ; 0 3 0 1 0
+    .byte $79, $00    ; 1 2 3 1 0
+    .byte $46, $02    ; 2 1 0 1 2
+    .byte $70, $02    ; 0 0 3 1 2
+    .byte $3D, $00    ; 1 3 3 0 0
+    .byte $E0, $00    ; 0 0 2 3 0
+    .byte $B8, $03    ; 0 2 3 2 3
+    .byte $B2, $01    ; 2 0 3 2 1
+    .byte $4C, $02    ; 0 3 0 1 2
+    .byte $F4, $02    ; 0 1 3 3 2
+    .byte $ED, $02    ; 1 3 2 3 2
+    .byte $17, $01    ; 3 1 1 0 1
 
 Ring subroutine             ; bell A lights up and sounds
     tay
@@ -2050,3 +2117,207 @@ Ritual subroutine
     sta probe
     sta shn
     rts
+
+; ---- the library: six shelves to search. Snakes on two, the revolver behind one, nothing on the rest
+Library subroutine
+    ldx #N_SLOTS
+    lda temple
+    bne .shelf
+.gun                        ; the revolver lives here, but behind the books
+    lda fid,x
+    and #$1F
+    cmp #ID_REVOLVER
+    bne .notIt
+    lda #0
+    sta fid,x
+.notIt
+    dex
+    bne .gun
+    lda INTIM
+    eor frame
+    adc px
+    sta seed
+    lda #1
+    sta temple
+    rts
+.shelf
+    lda fid,x
+    and #$1F
+    cmp #ID_BOOKS
+    bne .next
+    jsr Touching
+    bcs .search
+.next
+    dex
+    bne .shelf
+    rts
+.search
+    lda fr,x
+    ldy #5
+.which
+    cmp ShelfRow,y
+    beq .found
+    dey
+    bne .which
+.found
+    lda seed
+    and #7
+    sta tmp
+    tya
+    clc
+    adc tmp
+    tay
+    lda ShelfLay,y
+    beq .empty
+    cmp #2
+    beq .gunHere
+    lda #ID_DISHSNAKE|$80
+    sta fid,x
+    lda face
+    lsr
+    bcs .quiet              ; the flute is playing: it does not bite
+    jmp Hurt
+.gunHere
+    ldy #MAX_INV-1
+.own
+    lda inv,y
+    and #$0F
+    cmp #ID_REVOLVER
+    beq .empty
+    dey
+    bpl .own
+    lda #ID_REVOLVER|$80
+    sta fid,x
+.quiet
+    lda #SFX_OK
+    jmp PlaySfx2
+.empty
+    lda #0
+    sta fid,x
+    lda #SFX_NO
+    jmp PlaySfx2
+
+ShelfRow:
+    .byte 3, 7, 8, 12, 16, 17
+ShelfLay:                   ; six of these, from seed&7 on: 0 nothing, 1 a snake, 2 the revolver
+    .byte 2, 1, 0, 1, 0, 0, 2, 1, 0, 1, 0, 0, 2
+
+; ---- the hall of idols: four statues, to be turned so that all look at the altar. Touching one turns it and the
+; next one clockwise. They only move once the bells have rung.
+Hall subroutine
+    lda prog
+    cmp #PR_HALL
+    bcc .closed
+    lda #1
+    sta gate
+.rts
+    rts
+.closed
+    lda #0
+    sta gate
+    lda temple
+    bne .ready
+    lda #1
+    sta temple
+    lda INTIM
+    eor frame
+    and #7
+    tax
+    lda StatueMix,x
+    sta tmp2
+    ldy #0
+.mix
+    lsr tmp2
+    bcc .keep
+    jsr TurnOne
+.keep
+    iny
+    cpy #4
+    bne .mix
+    rts
+.ready
+    lda prog
+    cmp #PR_BELL
+    bcc .rts
+    ldx #N_SLOTS
+.statue
+    lda fid,x
+    and #$1F
+    sec
+    sbc #ID_STATUE_L
+    cmp #2
+    bcs .next
+    jsr Touching
+    bcs .hit
+.next
+    dex
+    bne .statue
+    lda #1
+    sta temple              ; at none of them
+    rts
+.hit
+    lda temple
+    cmp #1
+    bne .rts                ; the same touch as last frame
+    lda #3
+    sta temple
+    lda fr,x
+    ldy #3
+.which
+    cmp StatueRow,y
+    beq .found
+    dey
+    bne .which
+.found
+    jsr TurnOne
+    iny
+    tya
+    and #3
+    tay
+    jsr TurnOne
+    ldy #3
+.all
+    jsr FindStatue
+    lda fid,x
+    and #$1F
+    cmp StatueDone,y
+    bne .notYet
+    dey
+    bpl .all
+    lda #PR_HALL
+    sta prog
+    lda #1
+    sta saveStep
+    lda #SFX_OK
+    jmp PlaySfx2
+.notYet
+    lda #SFX_USE
+    jmp PlaySfx2
+
+FindStatue subroutine       ; X = the slot of statue Y
+    ldx #N_SLOTS
+.slot
+    lda fid,x
+    beq .next
+    lda fr,x
+    cmp StatueRow,y
+    beq .rts
+.next
+    dex
+    bne .slot
+.rts
+    rts
+
+TurnOne subroutine          ; statue Y looks the other way
+    jsr FindStatue
+    lda fid,x
+    eor #ID_STATUE_L^ID_STATUE_R
+    sta fid,x
+    rts
+
+StatueRow:                  ; clockwise from the top left
+    .byte 4, 6, 15, 13
+StatueDone:
+    .byte ID_STATUE_R, ID_STATUE_L, ID_STATUE_L, ID_STATUE_R
+StatueMix:                  ; which start turned away: always an even number, or it could not be solved
+    .byte 3, 5, 6, 9, 10, 12, 15, 5

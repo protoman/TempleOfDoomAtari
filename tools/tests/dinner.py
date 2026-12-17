@@ -2,7 +2,7 @@
 import collections
 from common import check, continue_in, village_key
 
-DINNER, BELL, DOOR = 20, 22, 19
+DINNER, HALL, DOOR = 20, 27, 19
 key = village_key()
 
 
@@ -59,7 +59,7 @@ check("... free to walk", v("px") < 65, (v("px"), v("py")))
 place(77, 30); e.run(3)
 check("... no way out at the top", walk("up", DOOR, 80) == DINNER)
 place(20, 120); e.run(3); place(77, 120); e.run(3)
-check("... nor at the bottom", walk("down", BELL, 80) == DINNER)
+check("... nor at the bottom", walk("down", HALL, 80) == DINNER)
 check("the dishes are laid one of 16 ways", v("seed") != 0)
 check("one key, one beetle, two snakes, two empty", sorted(under(d) for d in range(6)) == [0, 0, 1, 1, 2, 3])
 place(20, 72); f = e.frame(); f = e.frame()
@@ -91,9 +91,11 @@ check("... and it is saved", e.key.mem[0x7E06] >> 4 == 3, hex(e.key.mem[0x7E06])
 check("... the doors are open", v("gate") == 1)
 done = bytes(e.key.mem)
 place(20, 136); e.run(4); place(77, 136); e.run(8)
-check("out at the bottom: the bell room", walk("down", BELL, 120) == BELL, (v("room"), v("px"), v("py")))
+check("out at the bottom: the hall of idols", walk("down", HALL, 120) == HALL, (v("room"), v("px"), v("py")))
 e.run(30)
 check("and back up into the dinner room", walk("up", DINNER, 120) == DINNER, (v("room"), v("px"), v("py")))
+e.run(90, "up")
+check("... and walking straight up takes him to the table", v("px") == 77 and v("py") < 131, (v("px"), v("py")))
 e.run(12); e.run(20, "left")
 check("... free to walk there too", v("room") == DINNER and v("px") < 65, (v("px"), v("py")))
 

@@ -47,7 +47,7 @@ def call(name):
 
 bad = []
 codes = set()
-for prog in range(7):
+for prog in range(8):
     for room, items in ((4, [2, 5, 6, 0]), (13, [4, 2, 6, 8]), (20, [0, 0, 0, 0]), (1, [7, 0, 0, 0])):
         e.ram[S("room")], e.ram[S("prog")] = room, prog
         for i, b in enumerate(items):
@@ -60,8 +60,8 @@ for prog in range(7):
         got = (e.ram[S("room")], e.ram[S("prog")], sorted(e.ram[S("inv", i)] & 15 for i in range(e.ram[S("nInv")])))
         if carry or got != (room, prog, sorted(x for x in items if x)):
             bad.append((room, prog, items, carry, got))
-check("a password brings back the room, the items and the progress, 0 to 6", not bad, bad[:3])
-check("... a different one each time", len(codes) == 28, len(codes))
+check("a password brings back the room, the items and the progress, 0 to 7", not bad, bad[:3])
+check("... a different one each time", len(codes) == 32, len(codes))
 typed = list(codes.pop())
 typed[2] ^= 1
 for i, b in enumerate(typed):

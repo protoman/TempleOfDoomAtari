@@ -120,9 +120,10 @@ PR_PASSAGE  = 1         ; the compass opened the passage from the village to the
 PR_TEMPLE   = 2         ; the five stones opened the temple door
 PR_DINNER   = 3         ; found the key in the dinner room
 PR_BELL     = 4         ; finished the bells, and has the camera
-PR_GALLERY  = 5         ; crossed the dark gallery
-PR_IDOL     = 6         ; took the idol: the ladder to the dungeon is open
-PR_MAX      = 6
+PR_HALL     = 5         ; turned the statues: the way down to the gallery is open
+PR_GALLERY  = 6         ; crossed the dark gallery
+PR_IDOL     = 7         ; took the idol: the ladder to the dungeon is open
+PR_MAX      = 7
 
 ; the dinner room's objects (only the temple's display has pictures for them)
 ID_DISH     = 30        ; a covered dish
@@ -133,6 +134,9 @@ ID_DISHSNAKE = 10       ; ... there was a snake
 ID_BELL     = 11        ; four of them, 11-14: one glyph, each id its colour (LIT: ringing)
 ID_IDOL     = 15
 ID_LADDER   = 16
+ID_STATUE_L = 17        ; a statue looking left, and the same one looking right
+ID_STATUE_R = 18
+ID_BOOKS    = 19
 
 FOREST_BANK = 4         ; the display again, with the second set of maps (tools/splice.py)
 DIALOG_BANK = 5         ; dialog text and its display (dialog.asm)

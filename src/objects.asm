@@ -68,6 +68,16 @@ StaticObjs:
     .byte ROOM_BELL, ID_BELL+2,            32-BIAS, 14
     .byte ROOM_BELL, ID_BELL+3,           120-BIAS, 16
     .byte ROOM_RITUAL, ID_IDOL,            76-BIAS,  7
+    .byte ROOM_HALL, ID_STATUE_R,          32-BIAS,  4
+    .byte ROOM_HALL, ID_STATUE_L,         120-BIAS,  6
+    .byte ROOM_HALL, ID_STATUE_R,          32-BIAS, 13
+    .byte ROOM_HALL, ID_STATUE_L,         120-BIAS, 15
+    .byte ROOM_LIBRARY, ID_BOOKS,          32-BIAS,  3
+    .byte ROOM_LIBRARY, ID_BOOKS,         120-BIAS,  7
+    .byte ROOM_LIBRARY, ID_BOOKS,          32-BIAS,  8
+    .byte ROOM_LIBRARY, ID_BOOKS,         120-BIAS, 12
+    .byte ROOM_LIBRARY, ID_BOOKS,          32-BIAS, 16
+    .byte ROOM_LIBRARY, ID_BOOKS,         120-BIAS, 17
     .byte $FF
 
 CopyDefault subroutine      ; the new-game entry of item `iter` (1..) -> SkBuf[0..3]

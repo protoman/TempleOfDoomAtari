@@ -67,7 +67,7 @@
         .byte ID_BEETLE        , ROOM_DINNER,    40-BIAS, 17   ; room, screen x - BIAS, row. In every bank that needs it.
         .byte ID_WHIP          , ROOM_TESTROOM,  32-BIAS, 11
         .byte ID_CAMERA        , ROOM_BELL,      76-BIAS,  9
-        .byte ID_REVOLVER      , ROOM_TESTROOM, 130-BIAS,  3
+        .byte ID_REVOLVER      , ROOM_LIBRARY,   76-BIAS, 10
         .byte ID_COIN          , $FF,             0,       0   ; the coin lives nowhere: it is earned
         .byte ID_FLUTE         , $FF,             0,       0   ; bought in the store
         .byte ID_SHOVEL        , $FF,             0,       0   ; from the statue

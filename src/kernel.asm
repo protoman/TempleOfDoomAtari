@@ -223,7 +223,7 @@ SnakeRow
     lda room
     sec
     sbc #ROOM_FOREST1
-    cmp #ROOM_DUNGEON-ROOM_FOREST1+1
+    cmp #ROOM_HALL-ROOM_FOREST1+1
     bcs .nothing
     lda stones              ; the forest: a stone and how many he carries, under the icons on the left
     lsr
