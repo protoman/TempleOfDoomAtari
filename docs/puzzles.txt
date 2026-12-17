@@ -161,13 +161,42 @@ Hidden Items in the Zone
 
 
 - Temple Zone
-    # dinner room
-        # when you enter, the passages close, un5til you finish the mini-game.
-        # table, needs to find a key, similar to the plane mini-game, just a different PF
-        # (optional) get the green beetle
-        # leave by the exit that opens when you find the key
-    # ritual room:
-        # TBD
+    #ZONE
+    # here we get back the idol (stone) stolen from the village. The Dungeon is then the escape from the temple.
+    # order: jungle door <-> dinner room <-> bell room <-> dark gallery <-> ritual room <-(ladder)-> Dungeon
+    # the player can always come back:
+        # solved rooms stay solved (kept in the save and in the password)
+        # game over restarts the zone from the jungle door, but keeps the rooms already solved
+
+    Rooms:
+        # Dinner room
+            # when you enter, the passages close, until you finish the mini-game
+            # covered dishes on the table, similar to the plane mini-game, with a different PF
+            # lift a lid and get one of:
+                # nothing
+                # a snake (lose a heart)
+                # the green beetle (optional)
+                # the key, which opens the exits
+            # the beetle stays available: you can come back later and keep lifting lids
+              (it is a tip for the insect puzzle in the Dungeon, which must be beatable without it)
+
+        # Bell room
+            # Simon says, with 4 bells, one in each corner, each with its own color and note
+            # the room plays 3 notes, then 4, then 5. Finishing the 5 opens the door
+            # a wrong bell costs a heart and replays the current round
+            # the flute replays the sequence, if you forgot it
+            # reward: the Camera
+
+        # Dark Gallery
+            # pitch black, with pits in the floor
+            # using the Camera is a flash that shows the room for half a second, the film is limited
+            # memorize the path and walk it blind
+            # once crossed, the room stays lit (so you can't get stuck without film on the way back)
+
+        # Ritual room
+            # the idol is on the altar
+            # taking it moves the altar aside and reveals a ladder down to the Dungeon
+            # the ladder works both ways
 
 - Dungeon Zone
     # you have 3 HP points, so can take 3 hits before the zone is reset (game over)
@@ -193,5 +222,5 @@ Items:
     Hidden Stones: opens a door to the temple when you have all of them.
     Raft: needed for the mini-game only. Excluded once it is done.
     Green Beetle: shows the correct switch in the insect room. Vanishes once used.
-    Camera:
+    Camera: won in the bell room. Each use is a flash that shows the Dark Gallery for half a second. Limited film.
     Machete: Cuts the rope in the bridge at the ending. Otherwise the enemy reach you and you die.
