@@ -96,7 +96,14 @@ OverscanTimed               ; (the display has started the timer itself)
     ldy room
     sta room
     sty talk
-    FAR 1, FlushCoin
+    lda #1
+    sta iter
+.flush
+    FAR 1, FlushItem
+    inc iter
+    lda iter
+    cmp #N_ITEMS+1
+    bcc .flush
     lda talk                ; ... then the new room
     sta room
     lda #0
@@ -222,7 +229,7 @@ Logic subroutine
 .notMazeStep
     sec
     sbc #ROOM_VILLAGE
-    cmp #8
+    cmp #16                 ; the village and the forest
     bcs .after2
     lda room
     pha
@@ -281,7 +288,7 @@ Collide subroutine
     lda room
     sec
     sbc #ROOM_VILLAGE
-    cmp #8
+    cmp #16
     lda CXP0FB
     bcc .withBall           ; in the village the ball is a wall too (it plugs a closed exit)
     and #$80
@@ -431,9 +438,18 @@ BuildRows subroutine
     sec
     sbc #ROOM_STORE
     cmp #3
-    bcs .legs
+    bcs .notThree
     tax
     inx
+    bne .legs
+.notThree
+    lda room
+    cmp #ROOM_VILLAGE
+    beq .hole
+    cmp #ROOM_FOREST1
+    bne .legs
+.hole
+    ldx #4
 .legs
     lda LowerA,x
     sta fid+SLOT_LOW
@@ -465,10 +481,10 @@ BuildRows subroutine
     bne .slot
     rts
 
-LowerA:                     ; anywhere, the store, the cemetery, the square
-    .byte ID_LOWER, ID_BIGWHIP_LO, ID_GHOST_LO, ID_LOWER
+LowerA:                     ; anywhere, the store, the cemetery, the square, the two rooms with the passage
+    .byte ID_LOWER, ID_BIGWHIP_LO, ID_GHOST_LO, ID_LOWER, ID_LOWER
 LowerB:
-    .byte ID_LOWER|LIT, ID_BIGFLUTE_LO|LIT, ID_GHOST_LO|LIT, ID_STATUE_LO|LIT
+    .byte ID_LOWER|LIT, ID_BIGFLUTE_LO|LIT, ID_GHOST_LO|LIT, ID_STATUE_LO|LIT, ID_HOLE_LO|LIT
 
 HudPrep subroutine
     ldx #0

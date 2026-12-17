@@ -30,7 +30,8 @@ opx         ds 1        ; the last position the TIA found free (CXP0FB), where a
 opy         ds 1
 probe       ds 1        ; 0, or after a diagonal hit: 1 = trying only the horizontal part, 2 = only the vertical
 blocked     ds 1        ; directions that hit a wall, not tried again until released (or every 16th frame)
-face        ds 1        ; REFP0 value: 0 right, 8 left
+face        ds 1        ; bit 0 the flute is playing, 1 the second half of its tune, 2 the passage to the forest is open,
+                        ; 3 facing left (it is the REFP0 value), 4-7 the way he last moved
 buttons     ds 1        ; held, see BTN_*
 prev        ds 1        ; held last frame
 pressed     ds 1        ; went down this frame

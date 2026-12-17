@@ -51,6 +51,13 @@ PwEncode subroutine         ; room + inventory -> pw[0..5]
     sta pw+1,x
     dex
     bpl .inv
+    lda face
+    and #4
+    beq .closed
+    lda pw+1
+    ora #$10                ; item ids leave the top bit of a symbol free: the passage is open
+    sta pw+1
+.closed
     jsr PwCheck
     sta pw+5
     jsr PwScramble
@@ -86,12 +93,17 @@ PwDecode subroutine         ; pw[0..5] -> room + inventory. C=1: not a password 
     lda pw
     cmp #ROOM_TESTROOM      ; only rooms of the game
     bcs .bad
+    lda pw+1
+    and #$10
+    sta tmp2                ; the passage
+    eor pw+1
+    sta pw+1
     ldx #MAX_INV
 .item
     lda pw,x
     beq .nextItem
     cmp #N_ITEMS+1
-    bcs .bad
+    bcs .badItem
     txa
     tay
 .twice                      ; nobody carries the same item twice
@@ -99,11 +111,19 @@ PwDecode subroutine         ; pw[0..5] -> room + inventory. C=1: not a password 
     beq .nextItem
     lda pw,y
     cmp pw,x
-    beq .bad
+    beq .badItem
     bne .twice
 .nextItem
     dex
     bne .item
+    lda face
+    and #$FB
+    ldx tmp2
+    beq .passage
+    ora #4
+.passage
+    sta face
+    ldx #0
     lda pw
     sta room
     ldy #0
@@ -129,6 +149,10 @@ PwDecode subroutine         ; pw[0..5] -> room + inventory. C=1: not a password 
     sta sel                 ; (it held the title menu's choice)
     clc
     rts
+.badItem
+    lda pw+1
+    ora tmp2
+    sta pw+1
 .bad
     lda pw+5
     eor #$0D

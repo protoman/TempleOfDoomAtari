@@ -48,6 +48,9 @@ StaticObjs:
     .byte ROOM_SQUARE, ID_PATRON,          40-BIAS,  2
     .byte ROOM_SQUARE, ID_PATRON+1,       116-BIAS, 14
     .byte ROOM_SQUARE, ID_PATRON+3,        40-BIAS, 16
+    ; the passage: always open on the forest side, in the village once the compass has been used (see LoadStatic)
+    .byte ROOM_VILLAGE, ID_HOLE|LIT,      128-BIAS,  3
+    .byte ROOM_FOREST1, ID_HOLE|LIT,      128-BIAS,  3
     .byte $FF
 
 CopyDefault subroutine      ; the new-game entry of item `iter` (1..) -> SkBuf[0..3]
@@ -75,6 +78,12 @@ LoadStatic subroutine       ; the fixed objects of room `room` into free floor s
     beq .rts
     cmp room
     bne .skip
+    cmp #ROOM_VILLAGE
+    bne .show
+    lda face
+    and #4
+    beq .skip               ; the village's only object is the passage, and it has not been opened
+.show
     ldx #1
 .look
     lda fid,x

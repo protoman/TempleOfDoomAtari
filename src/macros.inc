@@ -54,6 +54,8 @@
         .byte ID_REVOLVER      , ROOM_TESTROOM, 130-BIAS,  3
         .byte ID_COIN          , $FF,             0,       0   ; the coin lives nowhere: it is earned
         .byte ID_FLUTE         , $FF,             0,       0   ; bought in the store
+        .byte ID_SHOVEL        , $FF,             0,       0   ; from the statue
+        .byte ID_COMPASS       , $FF,             0,       0   ; dug up in the cemetery
     ENDM
 
     MAC FAR                 ; FAR bank, routine: call it in another bank. Result flags are kept (carry).

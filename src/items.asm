@@ -256,7 +256,9 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
     jsr PlaySfx2
     jmp .next
 .notItem
-    cmp #ID_GHOST           ; the ghost and the store's goods do their own thing
+    cmp #ID_GHOST           ; the ghost, the passage and the store's goods do their own thing
+    beq .next
+    cmp #ID_HOLE
     beq .next
     cmp #ID_BIGWHIP
     beq .next
@@ -312,7 +314,7 @@ Spend subroutine            ; a single-use item was used: out of the inventory, 
 HomeTab2:
     ITEM_TABLE
 ItemSingle:                 ; by item id: 1 = one use and it is gone
-    .byte 1, 0, 1, 0, 1, 0
+    .byte 1, 0, 1, 0, 1, 0, 0, 0
 
 UseItem subroutine
     lda nInv
@@ -334,6 +336,14 @@ UseItem subroutine
     beq .coin
     cmp #ID_FLUTE
     beq .flute
+    cmp #ID_SHOVEL
+    bne .notShovel
+    jmp UseShovel
+.notShovel
+    cmp #ID_COMPASS
+    bne .notCompass
+    jmp UseCompass
+.notCompass
     lda #SFX_OK
     jmp PlaySfx2
 .flute                      ; starts the tune, from its first note, or stops it
@@ -408,6 +418,8 @@ UseItem subroutine
 
 UseCoin subroutine          ; in the store, touching one of the two things for sale: the coin becomes that
     lda room
+    cmp #ROOM_SQUARE
+    beq .statue
     cmp #ROOM_STORE
     bne .no
     ldx #ID_WHIP
@@ -433,6 +445,19 @@ UseCoin subroutine          ; in the store, touching one of the two things for s
     sbc #107
     cmp #27
     bcs .no
+    bcc .buy
+.statue                     ; in front of the fountain: a shovel
+    ldx #ID_SHOVEL
+    lda px
+    sec
+    sbc #36
+    cmp #83
+    bcs .no
+    lda py
+    sec
+    sbc #14
+    cmp #111
+    bcs .no
 .buy
     stx tmp
     ldy #MAX_INV-1
@@ -445,6 +470,99 @@ UseCoin subroutine          ; in the store, touching one of the two things for s
     ldy sel
     txa
     sta inv,y
+    lda #SFX_OK
+    jmp PlaySfx2
+.no
+    lda #SFX_NO
+    jmp PlaySfx2
+
+; ---- the shovel: in the cemetery it beeps, higher the nearer he is to what is buried. On the spot, it is the compass.
+DIG_X       = 116
+DIG_Y       = 58
+UseShovel subroutine
+    lda room
+    cmp #ROOM_CEMETERY
+    bne .no
+    lda px
+    sec
+    sbc #DIG_X
+    bcs .dx
+    eor #$FF
+    adc #1
+.dx
+    sta tmp
+    lda py
+    sec
+    sbc #DIG_Y
+    bcs .dy
+    eor #$FF
+    adc #1
+.dy
+    sta tmp2
+    cmp #13
+    bcs .beep
+    lda tmp
+    cmp #11
+    bcs .beep
+    ldx sel                 ; found it
+    lda #ID_COMPASS
+    sta inv,x
+    lda #SFX_OK
+    jmp PlaySfx2
+.beep
+    lda tmp
+    clc
+    adc tmp2
+    bcc .far
+    lda #255
+.far
+    lsr
+    lsr
+    lsr                     ; the distance in steps of 8 pixels is the divider: nearer is higher
+    clc
+    adc #3
+    cmp #32
+    bcc .note
+    lda #31
+.note
+    sta AUDF0
+    lda #4
+    sta AUDC0
+    lda #12
+    sta sfxT
+    lda #8
+    sta AUDV0
+    rts
+.no
+    lda #SFX_NO
+    jmp PlaySfx2
+
+; ---- the compass: used at the village entrance it opens the passage for good, and is gone. The game is saved there
+; and then, so that neither can be had without the other.
+HOLE_X      = 128
+HOLE_ROW    = 3
+UseCompass subroutine
+    lda room
+    cmp #ROOM_VILLAGE
+    bne .no
+    lda face
+    and #4
+    bne .no                 ; it is open already
+    jsr FreeSlot
+    cpx #0
+    beq .no
+    lda #ID_HOLE|LIT|$80
+    sta fid,x
+    lda #HOLE_X-BIAS
+    sta fx,x
+    lda #HOLE_ROW
+    sta fr,x
+    lda face
+    ora #4
+    sta face
+    jsr RemoveSel
+    lda #1
+    sta saveStep
     lda #SFX_OK
     jmp PlaySfx2
 .no
@@ -968,6 +1086,51 @@ VillageStep subroutine
     bne .doors
     jsr Cemetery
 .doors
+    ; ---- into the passage?
+    ldx #N_SLOTS
+.hole
+    lda fid,x
+    and #$1F
+    cmp #ID_HOLE
+    beq .found
+    dex
+    bne .hole
+    beq .noHole
+.found
+    lda px
+    sec
+    sbc #HOLE_X-4
+    cmp #9
+    bcs .noHole
+    lda py
+    sec
+    sbc #HOLE_ROW*8-8
+    cmp #17
+    bcs .noHole
+    ldx #HOLE_X-22          ; he comes out beside the other end
+    ldy #HOLE_ROW*8
+    lda room
+    cmp #ROOM_VILLAGE
+    bne .back
+    lda #1
+    sta saveStep            ; a new zone: saved (without a SaveKey: the password)
+    lda #ROOM_FOREST1
+    bne .goHole
+.back
+    lda #ROOM_VILLAGE
+.goHole
+    sta room
+    stx px
+    stx opx
+    sty py
+    sty opy
+    lda #0
+    sta blocked
+    sta probe
+    sta shn
+    sta talk
+    rts
+.noHole
     ; ---- the exits are just as big as he needs: pushing against the wall next to one slides him into it
     lda blocked
     and #BTN_LEFT|BTN_RIGHT
@@ -1074,6 +1237,7 @@ VillageStep subroutine
     adc #1
     ldx #9
     ldy #72
+.goFar
 .go
     sta room
     stx px
@@ -1127,7 +1291,8 @@ VillageStep subroutine
 .rts
     rts
 
-VilExits:                   ; the side exits, by room of the zone
+VilExits:                   ; the side exits, by room: the village, then the forest
+    .byte BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT, BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT
     .byte BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT, BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT|BTN_RIGHT, BTN_LEFT
 
 ; ---- the coin: everybody in a village room talked to, in one visit, and it appears (unless there is one already)

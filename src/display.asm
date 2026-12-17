@@ -113,7 +113,7 @@ VBlankWork subroutine
     lda room
     sec
     sbc #ROOM_VILLAGE
-    cmp #8
+    cmp #16
     bcs .noVillage
     tax
     cmp #ROOM_STORE-ROOM_VILLAGE
@@ -204,9 +204,12 @@ PlayerHi:
 ; Mayapore, by room: walls, ground, and the closed side exit to plug (0 none, 1 left, 2 right)
 VilPF:
     .byte $C6, $24, $1A, $28, $64, $A6, $06, $0C
+    ds 8, $C4
 VilBG:
     .byte $E2, $00, $42, $F2, $00, $00, $D0, $E4
+    ds 8, $D0
 VilBall:
+    .byte 1, 0, 0, 2, 1, 0, 0, 2
     .byte 1, 0, 0, 2, 1, 0, 0, 2
 
 ; dark room, then lit by the torch
@@ -218,13 +221,15 @@ ColBG:
 ; colour of a floor object by id (index = id, plus $40 when LIT): items and the save point gold, all the people the
 ; same blue, so the one the bartender points out (gold) is the only one that stands out
 IdColor:
-    .byte 0, COL_ITEM, COL_ITEM, COL_ITEM, COL_ITEM, COL_ITEM, COL_ITEM, $38, $8E   ; items, bonfire, a person's legs
-    .byte $8E, $8E, $8E, $8E, $8E, $8E, $0E, $C8        ; 9-16: people, guard, priest, mayor
-    .byte $0A, $0E, COL_ITEM, COL_ITEM                  ; 17-20: statue, ghost, the store's goods
-    .byte $0A, $0E, COL_ITEM, COL_ITEM                  ; 21-24: their lower halves
-    ds $40-25, 0
-    ds 17, COL_ITEM                                     ; LIT ...
-    .byte $0A, $02                                           ; ... a ghost in the dark half of his blink
-    .byte COL_ITEM, COL_ITEM, $0A, $02, COL_ITEM, COL_ITEM
+    .byte 0
+    ds 8, COL_ITEM                                      ; 1-8: items
+    .byte $38, $8E                                      ; 9 bonfire, 10 a person's legs
+    .byte $8E, $8E, $8E, $8E, $8E, $8E, $0E, $C8        ; 11-18: people, guard, priest, mayor
+    .byte $0A, $0E, COL_ITEM, COL_ITEM, $00             ; 19-23: statue, ghost, the store's goods, the passage
+    .byte $0A, $0E, COL_ITEM, COL_ITEM, $00             ; 24-28: their lower halves
+    ds $40-29, 0
+    ds 19, COL_ITEM                                     ; the same ids, LIT
+    .byte $0A, $02, COL_ITEM, COL_ITEM, $00
+    .byte $0A, $02, COL_ITEM, COL_ITEM, $00
 
     include "../gen/sprites.inc"

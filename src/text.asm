@@ -60,6 +60,7 @@ MessageFrames subroutine    ; the frame count is in RAM, not pushed: this is on 
 .frame
     jsr MessageTop
     jsr SaveStepRun         ; a pending checkpoint save does one step here, in the blank top of the screen
+    jsr MsgSfx              ; and a beep that was playing when the save began plays out
     jsr MessageRest         ; (called from this level, not from inside MessageFrame: two bytes less stack)
     lda dropR
     bne .counted

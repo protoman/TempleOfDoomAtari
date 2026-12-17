@@ -25,7 +25,7 @@ SK_HDR      = SK_BASE
 SK_INV      = SK_BASE+8
 SK_ITEMS    = SK_BASE+16
 SK_VER      = 3        ; 3: the rooms changed (nightclub first, the old room is the plane): an older save is not read
-N_ITEMS     = 6
+N_ITEMS     = 8
 ROOM_INV    = $FE
 ROOM_GONE   = $FF
 
@@ -241,6 +241,10 @@ SaveHeader subroutine
     asl
     ora gate
     sta SkBuf+6
+    lda face
+    and #4                  ; the passage to the forest is open
+    ora SkBuf+6
+    sta SkBuf+6
     ldx #6
     lda #$A5
 .sum
@@ -395,6 +399,9 @@ LoadGame subroutine          ; RAM state from the key (room, position, flags, in
     lda SkBuf+5
     sta py
     lda SkBuf+6
+    and #4
+    sta face
+    lda SkBuf+6
     and #1
     sta gate
     lda SkBuf+6
@@ -471,12 +478,11 @@ CoinElsewhere subroutine    ; C=1: the key says the coin is lying in another roo
     clc
     rts
 
-; Leaving a room of a zone: if the coin was dropped or picked up here, the key has to know. Writes only on a change.
-FlushCoin subroutine
+; Leaving a room of a zone: if item `iter` was dropped, picked up or spent here, the key has to know. Writes only on
+; a change. Bank 0 calls it for every item.
+FlushItem subroutine
     lda noKey
     bne .rts
-    lda #ID_COIN
-    sta iter
     jsr EntryAddr
     ldy #4
     jsr SkGet
@@ -485,15 +491,15 @@ FlushCoin subroutine
 .floor
     lda fid,x
     and #$1F
-    cmp #ID_COIN
+    cmp iter
     beq .here
     dex
     bne .floor
     ldx #MAX_INV-1
 .inv
     lda inv,x
-    and #$1F
-    cmp #ID_COIN
+    and #$0F
+    cmp iter
     beq .carried
     dex
     bpl .inv
