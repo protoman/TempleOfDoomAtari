@@ -54,7 +54,7 @@ VBlankWork subroutine
     lda room
     sec
     sbc #ROOM_FOREST1
-    cmp #9                  ; the forest and the dinner room
+    cmp #ROOM_DUNGEON-ROOM_FOREST1+1        ; the forest and the temple
     bcs .solid
     lda hp                  ; just bitten: he blinks while he can't be bitten again
     and #$3F
@@ -180,6 +180,27 @@ VBlankWork subroutine
 .front
     sta CTRLPF
 .noVillage
+    IF MAPSET == 2
+    lda room
+    sec
+    sbc #ROOM_BELL
+    bcc .noTemple
+    tax
+    ldy TempleBG,x
+    lda TemplePF,x
+    cpx #ROOM_GALLERY-ROOM_BELL
+    bne .lit
+    ldx prog                ; the gallery is pitch dark until it has been crossed, except while the camera flashes
+    cpx #PR_GALLERY
+    bcs .lit
+    ldx flash
+    bne .lit
+    tay
+.lit
+    sta COLUPF
+    sty COLUBK
+.noTemple
+    ENDIF
     IF MAPSET == 1
     lda fid+N_SLOTS         ; the snake's x is the same on all its rows: placed here, with this HMOVE. Repositioning in
     cmp #ID_SNAKE           ; the picture would leave HMOVE's black dash on the left wall, moving down with it
@@ -258,10 +279,11 @@ IdColor:
     ds 7, COL_ITEM                                      ; 2-8: items
     IF MAPSET == 2
     .byte COL_ITEM, $C6                                 ; 9 and 10: the key and a snake, on their plates
+    .byte $42, $C4, $84, $14, $1E, $F6, $0E, $C8        ; 11-14 the bells, 15 the idol, 16 the ladder
     ELSE
     .byte $38, $8E                                      ; 9 bonfire, 10 a person's legs
-    ENDIF
     .byte $8E, $8E, $8E, $8E, $8E, $8E, $0E, $C8        ; 11-18: people, guard, priest, mayor
+    ENDIF
     .byte $0A, $0E, COL_ITEM, COL_ITEM, $00             ; 19-23: statue, ghost, the store's goods, the passage
     .byte $0A, $0E, COL_ITEM, COL_ITEM, $00             ; 24-28: their lower halves
     .byte $04                                           ; 29: an empty slot (LIT: a stone is in it)
@@ -271,7 +293,13 @@ IdColor:
     .byte $1C, $1C                                      ; 30-31: a snake
     ENDIF
     ds $40-32, 0
+    IF MAPSET == 2
+    ds 11, COL_ITEM                                     ; the same ids, LIT: a bell that is ringing
+    .byte $4A, $CC, $8C, $1E
+    ds 4, COL_ITEM
+    ELSE
     ds 19, COL_ITEM                                     ; the same ids, LIT
+    ENDIF
     .byte $0A, $02, COL_ITEM, COL_ITEM, $00
     .byte $0A, $02, COL_ITEM, COL_ITEM, $00
     .byte $0E
@@ -280,6 +308,13 @@ HeartGfx:                   ; bottom line first
     .byte $10, $38, $7C, $FE, $6C
 
     include "../gen/sprites.inc"
+
+    IF MAPSET == 2
+TemplePF:                   ; bells, gallery (pits and walls alike), ritual, dungeon
+    .byte $28, $00, $36, $06
+TempleBG:
+    .byte $00, $F4, $00, $00
+    ENDIF
 
 ; (after the sprites: ahead of them there is no room to spare before their page)
 ; Mayapore, by room: walls, ground, and the closed side exit to plug (0 none, 1 left, 2 right)

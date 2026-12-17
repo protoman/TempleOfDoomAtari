@@ -57,6 +57,10 @@ hp          = gst       ; the forest: bits 6-7 hits taken, bits 0-5 how much lon
 snakeY      = mk+3      ; the forest: the snake's line, 0-159; from 160 up it is waiting to come in
 snakeX      = mk+4      ; and its x, 0 = none picked yet
 snakePose   = mk+2      ; and which of its 7 animation frames is showing
+flash       = mk+3      ; the temple's rooms: a timer (in the gallery: of the camera's flash),
+temple      = mk+4      ; bit 0 the room has been set up, bit 1 he was touching a bell last frame,
+film        = stones    ; the gallery's film, a bit per shot, and
+bells       = stones    ; the bell room: bits 0-2 the note, bits 3-4 the round, bit 7 the room is playing
 ghostT      = mk+3      ; the cemetery: frames left of the ghost's blinking
 tombs       = mk+4      ; and which tombs have been checked
 mazeSeq     = mk+1      ; the maze: the four ways out, 2 bits each, first one lowest (0 up, 1 down, 2 left, 3 right)

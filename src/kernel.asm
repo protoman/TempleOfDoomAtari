@@ -223,7 +223,7 @@ SnakeRow
     lda room
     sec
     sbc #ROOM_FOREST1
-    cmp #9
+    cmp #ROOM_DUNGEON-ROOM_FOREST1+1
     bcs .nothing
     lda stones              ; the forest: a stone and how many he carries, under the icons on the left
     lsr
@@ -271,7 +271,13 @@ SnakeRow
 .digit
     sta WSYNC               ; H26-H30
     IF MAPSET == 2
-    lda #0                  ; the temple: hearts only
+    lda room                ; the temple: hearts, and in the gallery how much film is left
+    cmp #ROOM_GALLERY
+    bne .noFilm
+    lda StoneCtr,y
+    .byte $2C               ; (skip the next one)
+.noFilm
+    lda #0
     ELSE
     lda StoneCtr,y
     ENDIF

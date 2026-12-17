@@ -111,6 +111,22 @@ MainLoop subroutine
     pla
     sta dropR
 .noDinner
+    lda room
+    cmp #ROOM_BELL
+    bcc .noTemple
+    lda saveStep
+    ora talk
+    bne .noTemple
+    lda dropR
+    pha
+    lda iter
+    pha
+    FAR 2, TempleStep
+    pla
+    sta iter
+    pla
+    sta dropR
+.noTemple
     lda #<Display           ; vblank setup and the whole picture, from the bank with this room's maps
     sta farVec
     lda #>Display
@@ -126,7 +142,10 @@ MainLoop subroutine
     cmp #ROOM_DINNER-ROOM_FOREST1
     beq .temple
     cmp #ROOM_BELL-ROOM_FOREST1
-    bne .display
+    bmi .display
+    lda room
+    cmp #ROOM_BELL
+    bcc .display
 .temple
     ldx #TEMPLE_BANK
 .display
@@ -177,7 +196,7 @@ OverscanTimed               ; (the display has started the timer itself)
     lda room
     sec
     sbc #ROOM_FOREST1
-    cmp #9                  ; the forest and the dinner room
+    cmp #ROOM_DUNGEON-ROOM_FOREST1+1        ; the forest and the temple
     bcs .alive
     lda hp
     cmp #$C0
@@ -297,7 +316,10 @@ Logic subroutine
     jmp .after2
 .zones
     cmp #ROOM_BELL
-    beq .exitsToo
+    bcc .notDeep
+    cmp #ROOM_DUNGEON
+    bcc .exitsToo
+.notDeep
     sec
     sbc #ROOM_VILLAGE
     cmp #17                 ; the village, the forest and the dinner room
@@ -362,9 +384,24 @@ Collide subroutine
     sec
     sbc #ROOM_FOREST1
     cmp #7
-    bcs .wall
+    bcs .notBush
     jsr InBush              ; he is in a bush: that is what he touched (no wall is near enough to a bush)
     bcs .free
+    bcc .wall
+.notBush
+    lda room                ; the gallery has nothing but pits inside its walls, and pits do not stop anybody
+    cmp #ROOM_GALLERY
+    bne .wall
+    lda px
+    sec
+    sbc #6
+    cmp #143
+    bcs .wall
+    lda py
+    sec
+    sbc #9
+    cmp #127
+    bcc .free
 .wall
     lda opx
     sta px
@@ -539,6 +576,12 @@ BuildRows subroutine
     bcc .next               ; an item, the save point, the bonfire: one row
     cmp #ID_SLOT
     bcs .next               ; a stone's place, a snake
+    lda room
+    cmp #ROOM_DINNER
+    bcc .person
+    cmp #ROOM_TESTROOM
+    bne .next               ; everything in the temple
+.person
     iny                     ; a person: the lower half is another object, on the row below, with x = 0: it is
     lda fid,x               ; drawn where the upper half put player 1. One of two spare slots, by colour
     and #LIT
@@ -1033,7 +1076,7 @@ DinnerStep subroutine
     jmp PlaySfx
 
 DishRow:
-    .byte 4, 6, 8, 11, 13, 15
+    .byte 5, 7, 9, 11, 13, 15
 DishLay:                    ; two dishes a byte. 0 nothing, 1 a snake, 2 the key, 3 the beetle
     .byte $03, $01, $21
     .byte $13, $21, $00
@@ -1263,7 +1306,7 @@ ZoneOver subroutine
     sta face
     lda room
     cmp #ROOM_DINNER
-    bne .forest
+    bcc .forest
     lda #ROOM_FOREST8       ; the temple: back to the jungle door
     ldx #77
     ldy #32

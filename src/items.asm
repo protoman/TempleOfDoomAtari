@@ -247,10 +247,15 @@ Pickup subroutine           ; walking onto a floor object: take it, or touch the
     beq .check
     jmp .next               ; the bonfire
 .notCheck
-    cmp #ID_DISHSNAKE       ; (and the other things on the dinner table are skipped with the snakes and the bonfire)
-    bne .notDish
+    ldy room
+    cpy #ROOM_DINNER
+    bcc .notTemple
+    cpy #ROOM_TESTROOM
+    beq .notTemple
+    cmp #ID_BONFIRE         ; in the temple only the items are picked up: the rest is looked after by the rooms
+    bcc .notTemple
     jmp .next
-.notDish
+.notTemple
     cmp #ID_BARTENDER
     bcs .notItem
     ldy nInv
@@ -325,7 +330,7 @@ Spend subroutine            ; a single-use item was used: out of the inventory, 
 HomeTab2:
     ITEM_TABLE
 ItemSingle:                 ; by item id: 1 = one use and it is gone
-    .byte 1, 0, 1, 0, 1, 0, 0, 0
+    .byte 1, 0, 0, 0, 1, 0, 0, 0
 
 UseItem subroutine
     lda nInv
@@ -337,8 +342,8 @@ UseItem subroutine
     and #$1F
     cmp #ID_WHIP
     beq .whip
-    cmp #ID_TORCH
-    beq .torch
+    cmp #ID_CAMERA
+    beq .camera
     cmp #ID_REVOLVER
     beq .gun
     cmp #ID_COIN
@@ -398,8 +403,21 @@ UseItem subroutine
 .aimed
     lda #SHOT_STEPS_G
     jmp ShotStart
-.torch
-    lda #SFX_OK
+.camera                     ; a flash: the dark gallery is lit for a moment, while there is film
+    lda room
+    cmp #ROOM_GALLERY
+    bne .no
+    lda prog
+    cmp #PR_GALLERY
+    bcs .no
+    lda flash
+    bne .no
+    lda film
+    beq .no
+    lsr film
+    lda #40
+    sta flash
+    lda #SFX_USE
     jmp PlaySfx2
 .no
     lda #SFX_NO
@@ -1206,10 +1224,15 @@ VillageStep subroutine
 .up
     lda room
     cmp #ROOM_BELL
-    bne .notBell
+    bcc .notDeep
+    bne .upOne
     lda #ROOM_DINNER+4
     bne .upRow
-.notBell
+.upOne                      ; below the bells the temple's rooms are in a line
+    clc
+    adc #3
+    bne .upRow
+.notDeep
     cmp #ROOM_DINNER
     bne .upRow
     lda #ROOM_FOREST8+4     ; back out through the temple door
@@ -1221,6 +1244,12 @@ VillageStep subroutine
     bne .go
 .down
     lda room
+    cmp #ROOM_BELL
+    bcc .notDeep2
+    sec
+    sbc #3
+    bne .downRow
+.notDeep2
     cmp #ROOM_DINNER
     bne .notDinner
     lda #ROOM_BELL-4
@@ -1555,3 +1584,469 @@ TombX:
     .byte 16, 48, 100, 132
 TombBit:
     .byte 1, 2, 4, 8, 16, 32, 64, 128
+
+; ==============================================================================
+; The temple below the dinner room: the bells, the dark gallery, the ritual room and the top of the dungeon. Once a
+; frame, in the vblank.
+; ==============================================================================
+TempleStep subroutine
+    lda hp                  ; bitten, or fallen: he blinks for a while
+    and #$3F
+    beq .calm
+    lda frame
+    lsr
+    bcc .calm
+    dec hp
+.calm
+    lda room
+    cmp #ROOM_GALLERY
+    beq .galleryJ
+    bcc Bells
+    jmp Ritual
+.galleryJ
+    jmp Gallery
+
+Hurt subroutine
+    lda hp
+    clc
+    adc #$40+55
+    sta hp
+    lda #SFX_WRONG
+    jmp PlaySfx2
+
+Touching subroutine         ; is he at the object in slot X? C=1: yes
+    lda fx,x
+    clc
+    adc #BIAS+7
+    sec
+    sbc px
+    cmp #PW+7
+    bcs .no
+    lda fr,x
+    asl
+    asl
+    asl
+    adc #7
+    sec
+    sbc py
+    cmp #PH+5
+    bcs .no
+    sec
+    rts
+.no
+    clc
+    rts
+
+; ---- the bells: the room plays 3 notes, then 4, then 5, and each time he has to ring them back. `seed` is the tune.
+Bells subroutine
+    lda prog
+    cmp #PR_BELL
+    bcc .closed
+    lda #1
+    sta gate
+    lda flash               ; (the last bell goes quiet)
+    beq .rts
+    dec flash
+    beq .quiet
+.rts
+    rts
+.quiet
+    jmp Unring
+.closed
+    lda #0
+    sta gate
+    lda temple
+    bne .ready
+    ldx #N_SLOTS
+.camera                     ; the camera lives here, but on the floor only once the bells are done
+    lda fid,x
+    and #$1F
+    cmp #ID_CAMERA
+    bne .notIt
+    lda #0
+    sta fid,x
+.notIt
+    dex
+    bne .camera
+    lda INTIM
+    eor frame
+    adc px
+    sta seed
+    lda #$80                ; round 1, the room plays
+    sta bells
+    lda #120
+    sta flash
+    lda #1
+    sta temple
+    rts
+.ready
+    lda flash
+    beq .due
+    dec flash
+    lda flash
+    cmp #10
+    bne .wait
+    jsr Unring
+.wait
+    lda bells
+    bmi .rts                ; while it plays he only listens
+    lda flash
+    cmp #10
+    bcs .rts
+    bcc .listen
+.due
+    lda bells
+    bpl .listen
+    ; -- the room's turn: the next note, or over to him
+    jsr BellLen
+    bne .play
+    lda bells
+    and #$18
+    sta bells
+    rts
+.play
+    jsr BellNote
+    jsr Ring
+    inc bells
+    lda #40
+    sta flash
+    rts
+.listen
+    lda face
+    lsr
+    bcc .noFlute
+    lda face                ; the flute: play it to me again
+    and #$FE
+    sta face
+    lda #50
+    bne .again
+.noFlute
+    ldx #N_SLOTS
+.bell
+    lda fid,x
+    and #$1F
+    sec
+    sbc #ID_BELL
+    cmp #4
+    bcs .next
+    tay
+    jsr Touching
+    bcs .hit
+.next
+    dex
+    bne .bell
+    lda #1
+    sta temple              ; at none of them
+    rts
+.hit
+    lda temple
+    cmp #1
+    bne .done               ; the same touch as last frame
+    lda #3
+    sta temple
+    sty tmp2
+    tya
+    jsr Ring
+    lda #24
+    sta flash
+    jsr BellNote
+    cmp tmp2
+    beq .right
+    jsr Hurt
+    lda #90
+.again                      ; A = frames until the room plays this round again
+    sta flash
+    lda bells
+    and #$18
+    ora #$80
+    sta bells
+.done
+    rts
+.right
+    inc bells
+    jsr BellLen
+    bne .done
+    lda bells               ; the whole round
+    and #$18
+    cmp #$10
+    beq .won
+    clc
+    adc #8
+    ora #$80
+    sta bells
+    lda #90
+    sta flash
+    rts
+.won
+    lda #PR_BELL
+    sta prog
+    lda #1
+    sta saveStep
+    ldy #MAX_INV-1
+.own
+    lda inv,y
+    and #$0F
+    cmp #ID_CAMERA
+    beq .done
+    dey
+    bpl .own
+    jsr FreeSlot
+    cpx #0
+    beq .done
+    lda #ID_CAMERA|$80
+    sta fid,x
+    lda #76-BIAS
+    sta fx,x
+    lda #9
+    sta fr,x
+    rts
+
+BellLen subroutine          ; Z=1: every note of this round has been played (or rung)
+    lda bells
+    and #$18
+    lsr
+    lsr
+    lsr
+    clc
+    adc #3
+    sta tmp
+    lda bells
+    and #7
+    cmp tmp
+    rts
+
+BellNote subroutine         ; A = the bell of note number bells&7
+    lda bells
+    and #7
+    tax
+    lda seed
+    inx
+.shift
+    dex
+    beq .got
+    lsr
+    jmp .shift
+.got
+    and #3
+    rts
+
+Ring subroutine             ; bell A lights up and sounds
+    tay
+    clc
+    adc #ID_BELL
+    sta tmp
+    ldx #N_SLOTS
+.find
+    lda fid,x
+    and #$1F
+    cmp tmp
+    bne .next
+    lda fid,x
+    ora #LIT
+    sta fid,x
+.next
+    dex
+    bne .find
+    lda BellTone,y
+    sta AUDF0
+    lda #4
+    sta AUDC0
+    lda #8
+    sta AUDV0
+    lda #24
+    sta sfxT
+    rts
+
+BellTone:
+    .byte 19, 15, 12, 9
+
+Unring subroutine
+    ldx #N_SLOTS
+.slot
+    lda fid,x
+    and #$1F
+    sec
+    sbc #ID_BELL
+    cmp #4
+    bcs .next
+    lda fid,x
+    and #~LIT
+    sta fid,x
+.next
+    dex
+    bne .slot
+    rts
+
+; ---- the dark gallery: pits he can't see, five flashes of the camera, and back to the door for every fall
+Gallery subroutine
+    lda prog
+    cmp #PR_GALLERY
+    bcs .rts
+    lda temple
+    bne .ready
+    lda #%11111
+    sta film
+    lda #1
+    sta temple
+.ready
+    lda flash
+    beq .dark
+    dec flash
+.dark
+    lda py
+    cmp #132
+    bcc .feet
+    lda #PR_GALLERY         ; across
+    sta prog
+    lda #1
+    sta saveStep
+    lda #SFX_OK
+    jmp PlaySfx2
+.feet
+    clc
+    adc #14
+    sta tmp                 ; the line his feet are on
+    lda px
+    clc
+    adc #3
+    cmp #80
+    bcc .left
+    eor #$FF
+    adc #159                ; 159 - x: the right half is the left one mirrored
+.left
+    sta tmp2
+    ldx #0
+.pit
+    lda Pits,x
+    cmp #$FF
+    beq .rts
+    lda tmp2
+    cmp Pits,x
+    bcc .next
+    lda Pits+1,x
+    cmp tmp2
+    bcc .next
+    lda tmp
+    cmp Pits+2,x
+    bcc .next
+    lda Pits+3,x
+    cmp tmp
+    bcc .next
+    lda #77
+    sta px
+    sta opx
+    lda #8
+    sta py
+    sta opy
+    jmp Hurt
+.next
+    inx
+    inx
+    inx
+    inx
+    bne .pit
+.rts
+    rts
+
+    include "../gen/pits.inc"
+
+; ---- the ritual room, and the top of the dungeon under it: the idol, and the ladder that taking it uncovers
+Ritual subroutine
+    cmp #ROOM_DUNGEON
+    beq .ladder
+    lda prog
+    cmp #PR_IDOL
+    bcs .open
+    lda #0
+    sta gate
+    ldx #N_SLOTS
+.find
+    lda fid,x
+    and #$1F
+    cmp #ID_IDOL
+    beq .idol
+    dex
+    bne .find
+    rts
+.idol
+    lda px                  ; he reaches it from any side of the altar
+    sec
+    sbc #56
+    cmp #43
+    bcs .rts
+    lda py
+    sec
+    sbc #44
+    cmp #70
+    bcs .rts
+    lda #PR_IDOL
+    sta prog
+    lda #1
+    sta saveStep
+    lda #0
+    sta temple
+    lda #SFX_OK
+    jmp PlaySfx2
+.open
+    lda #1
+    sta gate
+.ladder
+    lda temple
+    bne .ready
+    lda #1
+    sta temple
+    ldx #N_SLOTS
+.idolGone
+    lda fid,x
+    and #$1F
+    cmp #ID_IDOL
+    bne .notIt
+    lda #0
+    sta fid,x
+.notIt
+    dex
+    bne .idolGone
+    ldy #9
+.rung
+    jsr FreeSlot
+    cpx #0
+    beq .rts
+    lda #ID_LADDER|$80
+    sta fid,x
+    lda #76-BIAS
+    sta fx,x
+    tya
+    sta fr,x
+    iny
+    cpy #12
+    bne .rung
+.rts
+    rts
+.ready
+    lda px                  ; on the ladder?
+    sec
+    sbc #72
+    cmp #9
+    bcs .rts
+    lda py
+    sec
+    sbc #64
+    cmp #25
+    bcs .rts
+    lda room
+    ora #$80
+    sta talk                ; as with any exit: the new room is loaded at the frame boundary
+    lda room
+    eor #ROOM_RITUAL^ROOM_DUNGEON
+    sta room
+    lda #32
+    sta px
+    sta opx
+    lda #72
+    sta py
+    sta opy
+    lda #0
+    sta blocked
+    sta probe
+    sta shn
+    rts

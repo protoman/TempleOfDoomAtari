@@ -67,7 +67,7 @@ COL_CANCEL  = $42       ; fire held, but you changed the item: release does noth
 ; ---- item ids
 ID_BEETLE      = 1
 ID_WHIP     = 2
-ID_TORCH    = 3
+ID_CAMERA    = 3
 ID_REVOLVER = 4
 ID_COIN     = 5         ; earned in the village, spent in the store
 ID_FLUTE    = 6
@@ -129,6 +129,10 @@ ID_DISH     = 30        ; a covered dish
 ID_PLATE    = 31        ; the lid is off and there was nothing
 ID_DISHKEY  = 9         ; ... there was the key
 ID_DISHSNAKE = 10       ; ... there was a snake
+
+ID_BELL     = 11        ; four of them, 11-14: one glyph, each id its colour (LIT: ringing)
+ID_IDOL     = 15
+ID_LADDER   = 16
 
 FOREST_BANK = 4         ; the display again, with the second set of maps (tools/splice.py)
 DIALOG_BANK = 5         ; dialog text and its display (dialog.asm)

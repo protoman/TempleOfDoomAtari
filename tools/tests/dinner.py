@@ -37,7 +37,7 @@ def walk(d, to, frames=150):
     return v("room")
 
 
-ROWS = [4, 6, 8, 11, 13, 15]
+ROWS = [5, 7, 9, 11, 13, 15]
 def under(dish):
     b = e.rom[(e.sym["DishLay"] & 0xFFF) + (v("seed") & 15) * 3 + dish // 2]
     return (b >> 4 * (dish & 1)) & 3

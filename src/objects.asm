@@ -56,12 +56,18 @@ StaticObjs:
     .byte ROOM_FOREST8, ID_SLOT,          102-BIAS,  8
     .byte ROOM_FOREST8, ID_SLOT,          120-BIAS, 12
     ; the dinner room, until its key is found: six dishes, one to a row
-    .byte ROOM_DINNER, ID_DISH,            44-BIAS,  4
-    .byte ROOM_DINNER, ID_DISH,           112-BIAS,  6
-    .byte ROOM_DINNER, ID_DISH,            44-BIAS,  8
+    .byte ROOM_DINNER, ID_DISH,            44-BIAS,  5
+    .byte ROOM_DINNER, ID_DISH,           112-BIAS,  7
+    .byte ROOM_DINNER, ID_DISH,            44-BIAS,  9
     .byte ROOM_DINNER, ID_DISH,           112-BIAS, 11
     .byte ROOM_DINNER, ID_DISH,            44-BIAS, 13
     .byte ROOM_DINNER, ID_DISH,           112-BIAS, 15
+    ; the bells, one towards each corner, and the idol on its altar (the ladders are placed by TempleStep)
+    .byte ROOM_BELL, ID_BELL,              32-BIAS,  3
+    .byte ROOM_BELL, ID_BELL+1,           120-BIAS,  5
+    .byte ROOM_BELL, ID_BELL+2,            32-BIAS, 14
+    .byte ROOM_BELL, ID_BELL+3,           120-BIAS, 16
+    .byte ROOM_RITUAL, ID_IDOL,            76-BIAS,  7
     .byte $FF
 
 CopyDefault subroutine      ; the new-game entry of item `iter` (1..) -> SkBuf[0..3]
