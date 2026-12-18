@@ -323,6 +323,18 @@ Logic subroutine
     jsr FluteTick
     jsr BuildRows
     jsr HudPrep
+    jsr IsRat               ; the dungeon's rats: did player 1 end a step in a wall? (see SnakeStep)
+    bcc .noRatHit
+    lda CXP1FB
+    and #$80
+    tax
+    lda snakePose
+    and #$7F
+    sta snakePose
+    txa
+    ora snakePose
+    sta snakePose
+.noRatHit
     sta CXCLR               ; both latches (CXP0FB, CXPPMM) were read above; they now collect the next frame
     jmp SfxTick
 
@@ -1082,14 +1094,25 @@ SnakeStep subroutine
     lda snakeX
     bne .have
     jsr .fresh
-.have
-    lda room
+    jsr IsRat
+    bcc .snakeIn
+    FAR 3, RatSpot          ; (a rat is in the room when he comes in)
+    jmp .have
+.snakeIn
+    lda room                ; ... and a snake is on its way down: from the top, but not over the door he comes in by
     cmp #ROOM_DUNGEON_A
+    bcc .have
+    ldy #0
+    cmp #ROOM_DUNGEON_C
+    bcc .startY
+    ldy #56
+.startY
+    sty snakeY
+.have
+    jsr IsRat
     bcc .crawl
-    sbc #ROOM_DUNGEON_A
-    and #2
-    beq .crawl
-    jmp .rat                ; rooms B and D: a rat, which follows him
+    FAR 3, RatStep          ; rooms B and D: a rat, which follows him (bank 3)
+    jmp .body
 .crawl
     lda frame               ; a line on 21 of every 32 frames: 5 of every 8, and one more
     and #31
@@ -1208,56 +1231,6 @@ SnakeStep subroutine
 .rts
     rts
 
-; the rat: waits like the snake (a line every other frame, from 161 round to 0), then goes after him, a step on each axis
-; five frames of every eight. Walls do not stop it, as they do not stop the snake.
-.rat
-    lda snakeY
-    cmp #160
-    bcc .chase
-    lda frame
-    lsr
-    bcs .ratDone
-    inc snakeY
-.ratDone
-    jmp .body
-.chase
-    lda frame
-    and #7
-    tax
-    lda SnakePace,x
-    beq .ratDone
-    lda px
-    sec
-    sbc #25                 ; where its x has to be to be on him
-    bcs .xa
-    lda #14
-.xa
-    cmp #14
-    bcs .xb
-    lda #14
-.xb
-    cmp #121
-    bcc .xc
-    lda #120
-.xc
-    cmp snakeX
-    beq .ratY
-    bcc .ratLeft
-    inc snakeX
-    bne .ratY
-.ratLeft
-    dec snakeX
-.ratY
-    lda py
-    cmp snakeY
-    beq .ratDone
-    bcc .ratUp
-    inc snakeY
-    jmp .body
-.ratUp
-    dec snakeY
-    jmp .body
-
 .freeAll
     ldx #N_SLOTS
     jsr .free
@@ -1327,6 +1300,16 @@ SnakeStep subroutine
 
 SnakePace:
     .byte 1, 0, 1, 1, 0, 1, 1, 0
+
+IsRat subroutine            ; C = 1: this is a room with a rat in it (the dungeon's B and D)
+    lda room
+    cmp #ROOM_DUNGEON_A
+    bcc .no
+    sbc #ROOM_DUNGEON_A
+    and #2
+    cmp #2
+.no
+    rts
 
 ; ---- out of hearts: GAME OVER, and the zone from the start. Stones are lost, unless the door is already open.
 ZoneOver subroutine

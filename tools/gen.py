@@ -222,8 +222,8 @@ with open(out / "sprites.inc", "w") as f:
         tl += [l.replace(".", "0").replace("#", "1") for l in g_]
     # the dungeon's rat, two frames in the glyphs of ids 22-28 (people's lower halves, never in the temple): 9 empty lines
     # before each frame and 14 after (the rows it is drawn in reach 21 lines past its first), as the snake's
-    rat = (["..#..#..", "..####..", ".######.", ".######.", "..####..", "...##...", "...##...", "...#...."],
-           ["..#..#..", "..####..", ".######.", ".######.", "..####..", "...##...", "...##...", "....#..."])
+    rat = (["..##....", ".####...", "#######.", ".#######", "..#####.", "..#..#..", ".#....#.", "........"],      # from the side, looking left
+           ["..##....", ".####...", "#######.", ".#######", "..#####.", "...##...", "..#..#..", "........"])
     tl[176:230] = ["00000000"] * 9 + [l.replace(".", "0").replace("#", "1") for l in rat[0]] + ["00000000"] * 14 + [l.replace(".", "0").replace("#", "1") for l in rat[1]] + ["00000000"] * 14
     for l in tl:
         f.write(byte(l) + "\n")

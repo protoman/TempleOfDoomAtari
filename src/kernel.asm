@@ -128,6 +128,9 @@ SnakeRow
     sta GRP0                ; again: the copy VDELP1 is about to show is taken on a GRP0 write
     sta CTRLPF
     sta REFP0               ; the player's facing is not the icons': they never mirror
+    IF MAPSET == 2
+    sta REFP1               ; (nor is the rat's)
+    ENDIF
     sta COLUBK
     lda #COL_SEP
     sta COLUPF

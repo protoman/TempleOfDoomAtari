@@ -397,8 +397,21 @@ SnakePtr subroutine
     clc
     adc #7
     tax
+    ldy #0                  ; it looks left, and is turned to face him: he is on its right if he is 25 or more past its x
+    lda px
+    sec
+    sbc snakeX
+    bcc .faceLeft
+    cmp #25
+    bcc .faceLeft
+    ldy #8
+.faceLeft
+    sty REFP1
+    txa
     bne .same
 .snake
+    lda #0
+    sta REFP1               ; (what the rat turned it to)
     ENDIF
     ldx snakePose
     lda frame

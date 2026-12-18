@@ -757,3 +757,252 @@ StatueDone:
     .byte ID_STATUE_R, ID_STATUE_L, ID_STATUE_L, ID_STATUE_R
 StatueMix:                  ; which start turned away: always an even number, or it could not be solved
     .byte 3, 5, 6, 9, 10, 12, 15, 5
+
+; ---- the rat: it is in the room when he comes in, on one of four spots (the one far from him), and goes after him over the
+; floor, a step on one axis, five frames of every eight. The TIA says when a step ended in a wall (player 1 over the
+; playfield: Overscan keeps it in bit 7 of snakePose): the step is taken back, and it slides along the wall towards him
+; until the way on is free (it tries that every eighth frame). snakePose: bits 0-1 the last step (right, left, down, up),
+; 2 a step was taken, 3 sliding, 4 slide towards larger, 5 the blocked axis is y, 6 the step was the way on, 7 hit.
+RatStep subroutine
+.rat
+    lda snakeY
+    cmp #160
+    bcc .chase
+    lda frame               ; (after it was killed) a line every other frame, from 161 round to 0: then it is back
+    lsr
+    bcs .ratDone
+    inc snakeY
+    bne .ratDone
+    jsr .spot
+.ratDone
+    rts
+.chase
+    lda snakePose
+    and #4
+    beq .tick
+    lda snakePose
+    bmi .hit
+    and #$40                ; a free step: if it was the way on, the slide is over
+    beq .stepDone
+    lda snakePose
+    and #$B7
+    sta snakePose
+.stepDone
+    lda snakePose
+    and #$FB
+    sta snakePose
+    jmp .tick
+.hit
+    jsr .back               ; the step back
+    lda snakePose
+    and #$40
+    beq .slid
+    lda snakePose
+    and #8
+    beq .enter
+    lda snakePose           ; (already sliding: on the same way)
+    and #$38
+    sta snakePose
+    jmp .tick
+.enter
+    jsr .back               ; two more, to be clear of the corner
+    jsr .back
+    lda snakePose           ; it was the way on: slide, along the other axis
+    and #2
+    asl
+    asl
+    asl
+    asl
+    ora #8
+    sta tmp2
+    lda snakePose           ; the same axis as the last time it slid: the same way (not whatever a pixel of difference says now)
+    eor tmp2
+    and #$20
+    bne .pick
+    lda snakePose
+    and #$10
+    ora tmp2
+    sta snakePose
+    jmp .tick
+.pick
+    lda snakePose
+    and #2
+    bne .byY
+    lda py                  ; blocked going sideways: slide up or down, whichever is towards him
+    cmp snakeY
+    jmp .setDir
+.byY
+    jsr .targetX
+    cmp snakeX
+.setDir
+    lda tmp2
+    bcc .smaller
+    ora #$10
+.smaller
+    sta snakePose
+    jmp .tick
+.slid
+    lda snakePose           ; it hit again while sliding: the other way
+    and #$38
+    eor #$10
+    sta snakePose
+.tick
+    lda frame
+    and #7
+    tax
+    lda RatPace,x
+    bne .paced
+    rts
+.paced
+    lda snakePose
+    and #8
+    beq .either
+    txa
+    beq .primary
+    lda snakePose           ; sliding: along the axis that was not blocked
+    and #$20
+    tax
+    lda snakePose
+    lsr
+    lsr
+    lsr
+    lsr
+    and #1
+    eor #1
+    cpx #0
+    bne .goS
+    ora #2
+.goS
+    ldy #4
+    jmp .go
+.primary
+    lda snakePose
+    and #$20
+    bne .yFirst
+    beq .xFirst
+.either
+    lda frame
+    and #8
+    bne .yFirst
+.xFirst
+    jsr .dirX
+    bcs .goP
+    jsr .dirY
+    bcs .goP
+    rts
+.yFirst
+    jsr .dirY
+    bcs .goP
+    jsr .dirX
+    bcs .goP
+    rts
+.goP
+    ldy #$44
+.go                         ; A = the direction, Y = what to set besides it: take the step
+    sta tmp2
+    jsr .step
+    lda snakePose
+    and #$38
+    ora tmp2
+    sty tmp2
+    ora tmp2
+    sta snakePose
+    rts
+.back                       ; one pixel the other way from the last step
+    lda snakePose
+    and #3
+    eor #1
+.step                       ; A = the direction: one pixel that way
+    tax
+    lda snakeX
+    clc
+    adc RatDX,x
+    sta snakeX
+    lda snakeY
+    clc
+    adc RatDY,x
+    sta snakeY
+    rts
+.dirX                       ; C = 1: it has to step, A = the direction
+    jsr .targetX
+    cmp snakeX
+    beq .none
+    lda #0
+    bcs .need
+    lda #1
+.need
+    sec
+    rts
+.none
+    clc
+    rts
+.dirY
+    lda py
+    cmp snakeY
+    beq .none
+    lda #2
+    bcs .need
+    lda #3
+    sec
+    rts
+.targetX                    ; its x for being over him (no further left than it can be drawn, no further right than the wall)
+    lda px
+    sec
+    sbc #25
+    bcs .tx1
+    lda #0
+.tx1
+    cmp #121
+    bcc .tx2
+    lda #120
+.tx2
+    rts
+RatSpot
+.spot                       ; one of four places, the far one if the first is near him: x, y of the snake as the display counts them
+    lda INTIM
+    eor frame
+    and #3
+    tax
+    lda RatX,x
+    clc
+    adc #25
+    sec
+    sbc px
+    bcs .s1
+    eor #$FF
+    adc #1
+.s1
+    cmp #36
+    bcs .far
+    lda RatY,x
+    sec
+    sbc py
+    bcs .s2
+    eor #$FF
+    adc #1
+.s2
+    cmp #40
+    bcs .far
+    txa
+    eor #3
+    tax
+.far
+    lda RatX,x
+    sta snakeX
+    lda RatY,x
+    sta snakeY
+    lda #0
+    sta snakePose
+    rts
+
+RatPace:
+    .byte 1, 0, 1, 1, 0, 1, 1, 0
+RatDX:
+    .byte 1, $FF, 0, 0
+RatDY:
+    .byte 0, 0, 1, $FF
+RatX:                       ; sprite x 76, 30, 132, 76, less 25
+    .byte 51, 5, 107, 51
+RatY:                       ; sprite top 40, 88, 88, 120, less 2
+    .byte 38, 86, 86, 118
+

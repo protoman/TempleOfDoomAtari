@@ -68,6 +68,12 @@ for room in NAMES:
         got = walk(d, to) if to else walk(d, -1, 40)
         check(f"{NAMES[room]} {d}: {NAMES.get(to, 'no way')}", got == (to or room), (got, v("px"), v("py")))
 
+# ---- the snake is in the room when he comes in, on its way down, and not at the top where he comes in by the door
+for room, top in ((A, 0), (C, 56)):
+    arrive(at(7), room, 77, 72 if room == A else 40)
+    poke("snakeX", 0); e.run(3)
+    check(f"{NAMES[room]}: the snake is already there, from y {top} on", v("snakeX") > 0 and top <= v("snakeY") < 150 and v("fid", 7) & 0x1E == 30, (v("snakeX"), v("snakeY"), v("fid", 7)))
+
 # ---- a snake in each combat room, and the third bite is GAME OVER, back at the foot of the ladder
 for room in (A, B, C, D):
     arrive(at(7), room, 77, 72)
@@ -104,23 +110,29 @@ def frames_262(name, spots):
     check(f"{name}: 262 lines", set(lens) == {262}, dict(lens))
     low = next((i for i in range(a, 0x80) if e.ram[i] != 0xA7), 0x80)
     check(f"{name}: the stack never reached the variables", low > a, f"{low - a} bytes to spare")
-for room in (DUN, A, D):
+for room in (DUN, A, B, D):
     arrive(at(7), room, 120, 40)
     frames_262(NAMES[room], [(20, 20), (120, 60), (120, 100), (20, 120)])
 
-# ---- rooms B and D have a rat, which goes after him; A and C keep the snake
+# ---- rooms B and D have a rat in them when he comes in, which goes after him over the floor and never through a wall
 for room in (B, D):
-    for x in (80, 144):
-        arrive(at(7), room, x, 110)
-        bitten = False
-        for i in range(900):
+    rows = art(NAMES[room])
+    def in_wall(x, y):
+        x = x if x < 80 else 159 - x
+        return rows[y // 8][x // 4] == "#"
+    for n, (start, x, y) in enumerate((((20, 72), 80, 110), ((77, 134), 144, 110), ((9, 72), 30, 90), ((77, 8), 76, 30), ((77, 134), 144, 110), ((77, 134), 144, 110), ((77, 134), 144, 110)) ):
+        arrive(at(7), room, *start)
+        poke("snakeX", 0); poke("hp", 0); e.run(2 + n)       # (the test puts him in after the room was set up: let the rat choose again)
+        check(f"{NAMES[room]}: the rat is there when he comes in", v("snakeY") < 150 and v("snakeX") > 0, (v("snakeX"), v("snakeY")))
+        place(x, y)
+        bitten, inside, worst = False, 0, 0   # (the centre of the rat on a wall pixel for a frame or two: it was flush against it)
+        for i in range(1500):
             e.frame()
             if v("hp") >> 6: bitten = True; break
-            place(x, 110)
-        check(f"{NAMES[room]}: the rat comes to him at x {x} and bites", bitten, (v("snakeX"), v("snakeY"), hex(v("hp"))))
+            place(x, y)
+            cx, cy = v("snakeX") + 25 + 4, v("snakeY") + 2 + 4
+            inside += in_wall(cx, cy)
+        check(f"{NAMES[room]}: ... it comes to him at {(x, y)}, and never through a wall", bitten and inside <= 2, (bitten, inside, v("snakeX"), v("snakeY")))
 arrive(at(7, [2]), B, 80, 110)
-for _ in range(900):
-    e.frame(); poke("hp", 0)
-    if v("snakeY") < 150 and v("snakeX"): break
+e.run(30)
 e.image("shots/dun_rat.png")
-check("the rat is drawn as a rat, not as a snake", v("snakeY") < 150)
