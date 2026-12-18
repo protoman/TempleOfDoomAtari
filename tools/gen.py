@@ -23,8 +23,9 @@ for n, r in rooms.items():
     assert len(r) == 20 and all(len(x) == 20 for x in r), f"room {n} must be 20x20"
 
 
-def pf(row, gate_open):
-    solid = [c == "#" or (c == "G" and not gate_open) for c in row]
+def pf(row, state):
+    # state 0: the gates are shut, 1: open, 2: the temple's door (T) shut again, the others open (the idol is taken)
+    solid = [c == "#" or (c == "G" and state == 0) or (c == "T" and state != 1) for c in row]
     pf0 = sum(1 << (4 + c) for c in range(4) if solid[c])
     pf1 = sum(1 << (7 - (c - 4)) for c in range(4, 12) if solid[c])
     pf2 = sum(1 << (c - 12) for c in range(12, 20) if solid[c])
@@ -49,20 +50,23 @@ def emit(f, which):
         if mapset(n) != which:
             at[n] = [0, 0]
             continue
-        gated = any("G" in x for x in r)
+        gated = any("G" in x or "T" in x for x in r)
         key = tuple(r)
         if key not in owner:
             owner[key] = len(variants)
-            variants.append([pf(x.replace("b", "#").replace("p", "#"), False) for x in r])
-            if gated:
-                variants.append([pf(x.replace("b", "#").replace("p", "#"), True) for x in r])
+            for st in ((0, 1, 2) if any("T" in x for x in r) else (0, 1) if gated else (0,)):
+                variants.append([pf(x.replace("b", "#").replace("p", "#"), st) for x in r])
         o = owner[key]
         at[n] = [o, o + gated]
+        if any("T" in x for x in r):
+            at["testroom"] = [o + 2, 0]        # set 2 has no test room: its slot says where the shut door's variant is
         if n == "plane":
             marks[o] = {row_a + 1: t for t, row_a in enumerate(MARKS["plane"], 1)}
         elif n.startswith(zoned) and r[9][0] in ".G":
             marks[o] = {9: 1, 10: 1, 11: 1}    # the ball over a closed side exit: rows 9 and 10
             marks[o + gated] = marks[o]        # ... with the gate open too
+            if any("T" in x for x in r):
+                marks[o + 2] = marks[o]
     test = which == 0
     n_real = owner[tuple(rooms["testroom"])] if test else len(variants)
     assert n_real + (2 if test else 0) == len(variants) or not test, "the test room must come last in its set"

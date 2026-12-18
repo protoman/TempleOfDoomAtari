@@ -148,13 +148,14 @@ for x, y, what in ((37, 22, "the first pits"), (41, 38, "a block in the way"), (
     check(f"{what}: a heart, and back to the door", v("hp") >> 6 == 1 and (v("px"), v("py")) == (77, 8), (hex(v("hp")), v("px"), v("py")))
 poke("hp", 0); e.run(5)
 
-# a way across on foot, found on the map (keeping 2 pixels clear of every pit), then walked
+# a way across on foot, found on the map (with his whole body clear of every pit), then walked
 rows_ = open("art/rooms.txt").read().split("[gallery]\n")[1].split("\n")[:20]
 def pit(x, y):
     x = x if x < 80 else 159 - x
     return rows_[y // 8][x // 4] == "p"
 def safe(px, py):
-    return 9 <= px <= 144 and 8 <= py <= 134 and not any(pit(px + 3 + dx, py + 14 + dy) for dx in (-2, 0, 2) for dy in (-2, 0, 2))
+    # his whole body (8 x 16) is clear of every pit, not just his feet: that is what the player sees
+    return 9 <= px <= 144 and 8 <= py <= 134 and not any(pit(px + dx, py + dy) for dx in (0, 3, 4, 7) for dy in (0, 8, 15))
 prev, todo = {(77, 8): None}, collections.deque([(77, 8)])
 end = None
 while todo:
@@ -280,6 +281,18 @@ frames_262("library", [(76, 72), (20, 130), (138, 40), (76, 10)])
 
 # ---- the idol and the ladder
 arrive(at(6), RIT, 20, 20)
+place(77, 30); e.run(3)
+for _ in range(80):
+    e.frame("down")
+    if e.bank == 5 or v("prog") == 7: break
+check("without the whip the altar says so, and does not give the idol", e.bank == 5 and v("prog") == 6, (e.bank, v("prog")))
+e.run(40); e.run(5, "fire"); e.run(40)
+check("... and he is moved off it", v("room") == RIT and v("py") < 40 and v("prog") == 6, (v("room"), v("py"), v("prog")))
+for _ in range(80):
+    e.frame("down")
+    if e.bank == 5: break
+check("... every time he comes back", e.bank == 5)
+arrive(at(6, [2]), RIT, 20, 20)
 check("the idol is on its altar", objects() == [(15, 76, 7)], objects())
 check("the altar is whole", v("gate") == 0)
 e.image("shots/ritual.png")
@@ -308,3 +321,19 @@ check("another day: the ladder is still there", count(16) == 3 and count(15) == 
 frames_262("ritual", [(20, 20), (32, 72), (140, 130), (20, 130)], ("left", "right"))
 arrive(at(7), DUN, 20, 20)
 frames_262("dungeon", [(20, 20), (32, 72), (140, 130), (20, 130)], ("left", "right"))
+
+# ---- the way back is shut once the idol is taken
+arrive(at(6), DIN, 77, 12)
+check("before the idol the door to the forest is open", walk("up", 19, 80) == 19, v("room"))
+arrive(at(7), DIN, 77, 12)
+e.run(3)
+check("after the idol it is shut for good", walk("up", 19, 80) == DIN and v("py") > 4, (v("room"), v("py")))
+e.image("shots/dinner_shut.png")
+check("... the other doors are not", v("gate") == 1)
+arrive(at(7), HALL, 77, 40)
+poke("hp", 0xC0)
+for _ in range(120):
+    e.frame()
+    if e.bank == 5: break
+e.run(40); e.run(5, "fire"); e.run(40)
+check("a game over after the idol starts at the foot of the ladder, not at the door", v("room") == DUN and v("prog") == 7 and v("hp") == 0, (v("room"), v("prog"), hex(v("hp"))))

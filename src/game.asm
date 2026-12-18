@@ -1276,6 +1276,14 @@ ZoneOver subroutine
     lda room
     cmp #ROOM_DINNER
     bcc .forest
+    lda prog
+    cmp #PR_IDOL
+    bcc .toDoor
+    lda #ROOM_DUNGEON       ; the door is shut for good: from the foot of the ladder
+    ldx #32
+    ldy #72
+    bne .put
+.toDoor
     lda #ROOM_FOREST8       ; the temple: back to the jungle door
     ldx #77
     ldy #32
@@ -1406,6 +1414,14 @@ SfxTick subroutine
 ; ---- the nightclub. Talk to the bartender: he says who the seller is (that person's colour changes). Talk to the
 ; seller: a beep, and the plane. Talk to anybody else: buzz, GAME OVER, back to the title.
 NpcTalk subroutine          ; `talk` = the id of what was touched, and its slot in the high nibble
+    lda room
+    cmp #ROOM_RITUAL
+    bne .notRitual
+    lda #DLG_WHIP_NEEDED    ; the altar: with the idol the door shuts for good, and the whip is bought in the village
+    sta msg
+    FAR DIALOG_BANK, DialogShow
+    jmp .noCoin
+.notRitual
     lda room
     cmp #ROOM_FOREST5
     bne .notForest

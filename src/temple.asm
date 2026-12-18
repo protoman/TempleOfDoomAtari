@@ -463,6 +463,21 @@ Ritual subroutine
     sbc #44
     cmp #70
     bcs .rts
+    ldy #MAX_INV-1          ; the way back is shut for good, and the whip is needed below
+.whip
+    lda inv,y
+    and #$0F
+    cmp #ID_WHIP
+    beq .take
+    dey
+    bpl .whip
+    lda #1
+    sta talk                ; the altar says so (NpcTalk), and he is moved off it until he has the whip
+    lda #20
+    sta py
+    sta opy
+    rts
+.take
     lda #PR_IDOL
     sta prog
     lda #1

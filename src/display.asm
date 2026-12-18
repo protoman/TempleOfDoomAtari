@@ -224,6 +224,15 @@ VBlankWork subroutine
     asl
     ora gate
     tax
+    IF MAPSET == 2
+    cpx #ROOM_DINNER*2+1    ; the dinner room once the idol is taken: its door to the forest is shut for good
+    bne .doorOpen
+    lda prog
+    cmp #PR_IDOL
+    bcc .doorOpen
+    ldx #ROOM_TESTROOM*2    ; (the test room's slot: it has none in this set)
+.doorOpen
+    ENDIF
     lda VariantBase,x       ; the number of the list: its address is RoomRows + 20 * that
     sta rowPtr
     lda #0
