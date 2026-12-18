@@ -232,6 +232,9 @@ Hidden Items in the Zone
         # the whip and the revolver kill them
     # the way on is the mine cart, from where there is no going back
 
+    Built so far: the 8 rooms and their doors, the four combat rooms with their blocks and a snake each, 3 hearts and the
+    game over to the ladder room. Not yet: rats, the three puzzle rooms (empty for now), the clock, the mine cart.
+
     Rooms:
         # Combat rooms (4)
             # several blocks (playfield, mirrored) to go through, while the enemies appear
