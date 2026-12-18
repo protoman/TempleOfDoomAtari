@@ -35,7 +35,7 @@
         lda fid,x
         and #$5F                ; glyph of that item id (the glyph ignores bit 6, LIT: it only changes the colour)
         sta nId
-        IF MAPSET == 1          ; only the forest's copy of the display ever sees a snake
+        IF MAPSET != 0          ; only the forest's and the temple's copies of the display ever see a snake
         IF {1} == 0
         cmp #ID_SNAKE
         bne .glyph

@@ -47,6 +47,8 @@ TempleStep subroutine
     dec hp
 .calm
     lda room
+    cmp #ROOM_DUNGEON_A
+    bcs .rts                ; the dungeon's own rooms: the snake is bank 0's
     cmp #ROOM_LIBRARY
     beq .libraryJ
     bcs .hallJ
@@ -62,6 +64,8 @@ TempleStep subroutine
     jmp Library
 .hallJ
     jmp Hall
+.rts
+    rts
 
 Hurt subroutine
     lda hp

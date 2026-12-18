@@ -41,9 +41,9 @@ def pf(row, state):
 # (tools/splice.py).
 MARKS = {"plane": [3, 7, 11, 15]}      # kernel row A of each slot row (the plane's markers)
 zoned = ("village", "bar", "temple", "common", "mayor", "store", "cemetery", "square", "forest",
-         "dinner", "bell", "library", "hall")
+         "dinner", "bell", "library", "hall", "dungeon")
 def mapset(n):
-    return 1 if n.startswith("forest") else 2 if n in ("dinner", "bell", "gallery", "ritual", "dungeon", "library", "hall") else 0
+    return 1 if n.startswith("forest") else 2 if n in ("dinner", "bell", "gallery", "ritual", "library", "hall") or n.startswith("dungeon") else 0
 def emit(f, which):
     variants, at, owner, marks = [], {}, {}, {}
     for n, r in rooms.items():
@@ -215,13 +215,25 @@ with open(out / "sprites.inc", "w") as f:
     # floor items, top line first. Block 0 is empty, and one extra empty block follows.
     f.write("    align 256\nItemGfx:\n    IF MAPSET == 2\n")
     # the temple's copy: the dishes of the dinner room, in ids it has no use for otherwise
-    temple = dict(zip((9, 10, 30, 31, 11, 12, 13, 14, 15, 16, 17, 18, 19), ("dish_key", "dish_snake", "dish", "dish_empty", "bell", "bell", "bell", "bell", "idol", "ladder", "idol_left", "idol_right", "books")))
-    f.write("    ds 8, 0\n")
+    temple = dict(zip((9, 10, 20, 21, 11, 12, 13, 14, 15, 16, 17, 18, 19), ("dish_key", "dish_snake", "dish", "dish_empty", "bell", "bell", "bell", "bell", "idol", "ladder", "idol_left", "idol_right", "books")))
+    tl = ["00000000"] * 8
     for i, n in enumerate(glyph_ids, 1):
         g_ = [blank, blank] + groups[temple[i]] if i in temple else full[n]
-        for l in g_:
-            f.write(byte(l.replace(".", "0").replace("#", "1")) + "\n")
-    f.write("    ds 16, 0\n    ENDIF\n    IF MAPSET == 0\n")
+        tl += [l.replace(".", "0").replace("#", "1") for l in g_]
+    # the dungeon's rat, two frames in the glyphs of ids 22-28 (people's lower halves, never in the temple): 9 empty lines
+    # before each frame and 14 after (the rows it is drawn in reach 21 lines past its first), as the snake's
+    rat = (["..#..#..", "..####..", ".######.", ".######.", "..####..", "...##...", "...##...", "...#...."],
+           ["..#..#..", "..####..", ".######.", ".######.", "..####..", "...##...", "...##...", "....#..."])
+    tl[176:230] = ["00000000"] * 9 + [l.replace(".", "0").replace("#", "1") for l in rat[0]] + ["00000000"] * 14 + [l.replace(".", "0").replace("#", "1") for l in rat[1]] + ["00000000"] * 14
+    for l in tl:
+        f.write(byte(l) + "\n")
+    f.write("    ds 16, 0\nSnakeGfx:\n")
+    sdata = ["00000000"] * (9 + 7 * 23 + 8 - 9 + 9)       # the dungeon's snake: its 7 frames one after the other, as in the forest
+    for k in range(7):
+        sdata[23 * k + 9:23 * k + 23] = [r.replace(".", "0").replace("#", "1") for r in snake_frame(k)]
+    for l in sdata[:9 + 7 * 23 + 8 - 9 + 9 - 9]:
+        f.write(byte(l) + "\n")
+    f.write("    ENDIF\n    IF MAPSET == 0\n")
     f.write("    ds 8, 0\n")
     for n in glyph_ids:
         f.write(f"; {n}\n")

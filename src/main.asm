@@ -126,8 +126,8 @@ PR_IDOL     = 7         ; took the idol: the ladder to the dungeon is open
 PR_MAX      = 7
 
 ; the dinner room's objects (only the temple's display has pictures for them)
-ID_DISH     = 30        ; a covered dish
-ID_PLATE    = 31        ; the lid is off and there was nothing
+ID_DISH     = 20        ; a covered dish
+ID_PLATE    = 21        ; the lid is off and there was nothing
 ID_DISHKEY  = 9         ; ... there was the key
 ID_DISHSNAKE = 10       ; ... there was a snake
 

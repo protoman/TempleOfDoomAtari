@@ -102,6 +102,17 @@ MainLoop subroutine
     ora talk
     bne .noTemple
     FAR 3, TempleStep
+    lda room                ; the dungeon's combat rooms (A, B, C, D: every other room from A on): a snake
+    sec
+    sbc #ROOM_DUNGEON_A
+    cmp #7
+    bcs .noTemple
+    lsr
+    bcs .noTemple
+    lda saveStep
+    ora talk
+    bne .noTemple
+    jsr SnakeStep
 .noTemple
     jsr HudPrep             ; after the steps above: they may take iter and dropR, and give or take an item
     lda #<Display           ; vblank setup and the whole picture, from the bank with this room's maps
@@ -173,7 +184,7 @@ OverscanTimed               ; (the display has started the timer itself)
     lda room
     sec
     sbc #ROOM_FOREST1
-    cmp #ROOM_HALL-ROOM_FOREST1+1        ; the forest and the temple
+    cmp #N_ROOMS-ROOM_FOREST1        ; the forest and the temple
     bcs .alive
     lda hp
     cmp #$C0
@@ -1072,6 +1083,14 @@ SnakeStep subroutine
     bne .have
     jsr .fresh
 .have
+    lda room
+    cmp #ROOM_DUNGEON_A
+    bcc .crawl
+    sbc #ROOM_DUNGEON_A
+    and #2
+    beq .crawl
+    jmp .rat                ; rooms B and D: a rat, which follows him
+.crawl
     lda frame               ; a line on 21 of every 32 frames: 5 of every 8, and one more
     and #31
     cmp #1
@@ -1149,7 +1168,8 @@ SnakeStep subroutine
     clc
     adc #16
     cmp #18
-    bcc .killed
+    bcs .bite
+    jmp .killed
 .bite
     lda hp
     and #$3F
@@ -1187,6 +1207,56 @@ SnakeStep subroutine
     dec hp
 .rts
     rts
+
+; the rat: waits like the snake (a line every other frame, from 161 round to 0), then goes after him, a step on each axis
+; five frames of every eight. Walls do not stop it, as they do not stop the snake.
+.rat
+    lda snakeY
+    cmp #160
+    bcc .chase
+    lda frame
+    lsr
+    bcs .ratDone
+    inc snakeY
+.ratDone
+    jmp .body
+.chase
+    lda frame
+    and #7
+    tax
+    lda SnakePace,x
+    beq .ratDone
+    lda px
+    sec
+    sbc #25                 ; where its x has to be to be on him
+    bcs .xa
+    lda #14
+.xa
+    cmp #14
+    bcs .xb
+    lda #14
+.xb
+    cmp #121
+    bcc .xc
+    lda #120
+.xc
+    cmp snakeX
+    beq .ratY
+    bcc .ratLeft
+    inc snakeX
+    bne .ratY
+.ratLeft
+    dec snakeX
+.ratY
+    lda py
+    cmp snakeY
+    beq .ratDone
+    bcc .ratUp
+    inc snakeY
+    jmp .body
+.ratUp
+    dec snakeY
+    jmp .body
 
 .freeAll
     ldx #N_SLOTS

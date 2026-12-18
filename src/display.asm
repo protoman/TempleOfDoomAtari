@@ -12,7 +12,7 @@ Display subroutine
     sta icon+5
     sta icon+7
     ENDIF
-    IF MAPSET == 1
+    IF MAPSET != 0
     lda iter                ; the HUD cursor waits on the stack while the room is drawn: its two bytes hold the
     pha                     ; snake's graphics pointer meanwhile
     lda dropR
@@ -54,7 +54,7 @@ VBlankWork subroutine
     lda room
     sec
     sbc #ROOM_FOREST1
-    cmp #ROOM_HALL-ROOM_FOREST1+1        ; the forest and the temple
+    cmp #N_ROOMS-ROOM_FOREST1        ; the forest and the temple
     bcs .solid
     lda hp                  ; just bitten: he blinks while he can't be bitten again
     and #$3F
@@ -205,7 +205,7 @@ VBlankWork subroutine
     sty COLUBK
 .noTemple
     ENDIF
-    IF MAPSET == 1
+    IF MAPSET != 0
     lda fid+N_SLOTS         ; the snake's x is the same on all its rows: placed here, with this HMOVE. Repositioning in
     cmp #ID_SNAKE           ; the picture would leave HMOVE's black dash on the left wall, moving down with it
     bne .noSnake
@@ -326,17 +326,13 @@ IdColor:
     .byte $8E, $8E, $8E, $8E, $8E, $8E, $0E, $C8        ; 11-18: people, guard, priest, mayor
     ENDIF
     IF MAPSET == 2
-    .byte $28, $0E, COL_ITEM, COL_ITEM, $00             ; 19: books
+    .byte $28, $0C, $0A, COL_ITEM, $00                  ; 19: books, 20 a covered dish, 21 an empty plate
     ELSE
     .byte $0A, $0E, COL_ITEM, COL_ITEM, $00             ; 19-23: statue, ghost, the store's goods, the passage
     ENDIF
     .byte $0A, $0E, COL_ITEM, COL_ITEM, $00             ; 24-28: their lower halves
     .byte $04                                           ; 29: an empty slot (LIT: a stone is in it)
-    IF MAPSET == 2
-    .byte $0C, $0A                                      ; 30-31: a covered dish, an empty plate
-    ELSE
     .byte $1C, $1C                                      ; 30-31: a snake
-    ENDIF
     ds $40-32, 0
     IF MAPSET == 2
     ds 11, COL_ITEM                                     ; the same ids, LIT: a bell that is ringing
@@ -355,10 +351,10 @@ HeartGfx:                   ; bottom line first
     include "../gen/sprites.inc"
 
     IF MAPSET == 2
-TemplePF:                   ; bells, gallery (pits and walls alike), ritual, dungeon
-    .byte $28, $00, $36, $06, $F4, $08
+TemplePF:                   ; bells, gallery (pits and walls alike), ritual, dungeon, library, hall, and the dungeon's rooms
+    .byte $28, $00, $36, $23, $F4, $08, $43, $A3, $63, $13, $83, $F3, $C3
 TempleBG:
-    .byte $00, $F4, $00, $00, $00, $00
+    .byte $00, $F4, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
     ENDIF
 
 ; (after the sprites: ahead of them there is no room to spare before their page)
@@ -375,15 +371,35 @@ VilBall:
     .byte 1, 0, 0, 2, 1, 0, 0, 2
     IF MAPSET == 2
     .byte 1, 0, 0, 2, 1, 0, 0, 2
-    .byte 1, 0, 2, 0, 0, 0, 2, 1                        ; dinner, test room, bells, gallery, ritual, dungeon, library, hall
+    .byte 1, 0, 2, 0, 0, 1, 2, 1                        ; dinner, test room, bells, gallery, ritual, dungeon, library, hall
+    .byte 0, 0, 2, 1, 0, 0, 2                           ; the dungeon: A, insect, B, wall, C, sun, D
     ELSE
     .byte 1, 0, 0, 2, 1, 0, 0, 2, 0
     ENDIF
 
 
-    IF MAPSET == 1
+    IF MAPSET != 0
 ; the snake: iter/dropR = its animation frame, offset so that Y (the screen line) indexes it. snakeY + 2 is its top line.
 SnakePtr subroutine
+    IF MAPSET == 2
+    lda room                ; the dungeon's rooms B and D have a rat in place of the snake
+    sec
+    sbc #ROOM_DUNGEON_A
+    bcc .snake
+    and #2
+    beq .snake
+    lda frame
+    lsr
+    lsr
+    lsr
+    lsr
+    and #1
+    clc
+    adc #7
+    tax
+    bne .same
+.snake
+    ENDIF
     ldx snakePose
     lda frame
     and #15
@@ -403,9 +419,18 @@ SnakePtr subroutine
     sta dropR
     rts
 ; where each frame's first line is (see gen.py), less the 2 lines the snake starts below snakeY
+    IF MAPSET == 2
+SnakeLo:
+    .byte <(SnakeGfx+7), <(SnakeGfx+30), <(SnakeGfx+53), <(SnakeGfx+76), <(SnakeGfx+99), <(SnakeGfx+122), <(SnakeGfx+145)
+    .byte <(ItemGfx+183), <(ItemGfx+205)      ; the rat's two
+SnakeHi:
+    .byte >(SnakeGfx+7), >(SnakeGfx+30), >(SnakeGfx+53), >(SnakeGfx+76), >(SnakeGfx+99), >(SnakeGfx+122), >(SnakeGfx+145)
+    .byte >(ItemGfx+183), >(ItemGfx+205)
+    ELSE
 SnakeLo:
     .byte <(ItemGfx+119), <(ItemGfx+142), <(ItemGfx+279), <(ItemGfx+199), <(ItemGfx+247), <(ItemGfx+302), <(ItemGfx+325)
 SnakeHi:
     .byte >(ItemGfx+119), >(ItemGfx+142), >(ItemGfx+279), >(ItemGfx+199), >(ItemGfx+247), >(ItemGfx+302), >(ItemGfx+325)
+    ENDIF
     ENDIF
 

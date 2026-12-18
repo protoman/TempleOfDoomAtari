@@ -1320,12 +1320,16 @@ VillageStep subroutine
     rts
 TempleUp:                   ; from the dinner room on: dinner, test room, bells, gallery, ritual, dungeon, library, hall
     .byte ROOM_FOREST8, 0, ROOM_LIBRARY, ROOM_HALL, ROOM_GALLERY, 0, 0, ROOM_DINNER
+    .byte 0, 0, 0, ROOM_DUNGEON, ROOM_DUNGEON_A, ROOM_DUNGEON_INSECT, ROOM_DUNGEON_B   ; the dungeon: A, insect, B, wall, C, sun, D
 TempleDown:
-    .byte ROOM_HALL, 0, 0, ROOM_RITUAL, 0, 0, ROOM_BELL, ROOM_GALLERY
+    .byte ROOM_HALL, 0, 0, ROOM_RITUAL, 0, ROOM_DUNGEON_WALL, ROOM_BELL, ROOM_GALLERY
+    .byte ROOM_DUNGEON_C, ROOM_DUNGEON_SUN, ROOM_DUNGEON_D, 0, 0, 0, 0
 TempleLeft:
     .byte 0, 0, ROOM_HALL, 0, 0, 0, ROOM_DINNER, 0
+    .byte ROOM_DUNGEON, ROOM_DUNGEON_A, ROOM_DUNGEON_INSECT, 0, ROOM_DUNGEON_WALL, ROOM_DUNGEON_C, ROOM_DUNGEON_SUN
 TempleRight:
-    .byte ROOM_LIBRARY, 0, 0, 0, 0, 0, 0, ROOM_BELL
+    .byte ROOM_LIBRARY, 0, 0, 0, 0, ROOM_DUNGEON_A, 0, ROOM_BELL
+    .byte ROOM_DUNGEON_INSECT, ROOM_DUNGEON_B, 0, ROOM_DUNGEON_C, ROOM_DUNGEON_SUN, ROOM_DUNGEON_D, 0
 ; ---- the people who walk: both bartenders, the priest, and everybody in the common house. Bit 5 = going left
 Walkers subroutine
     lda frame

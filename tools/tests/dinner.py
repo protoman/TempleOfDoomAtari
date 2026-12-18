@@ -51,7 +51,7 @@ def on_row(row): return next((o[0] for o in objects() if o[2] == row), None)
 
 
 arrive(at_progress(2), 77, 4)
-check("six covered dishes", count(30) == 6, objects())
+check("six covered dishes", count(20) == 6, objects())
 check("the meal has both doors shut", v("gate") == 0)
 check("... and he is inside them, even if he was saved in the doorway", v("py") == 8, v("py"))
 e.run(20, "left")
@@ -67,8 +67,8 @@ check("no items: nothing is drawn where their icons go", not any(p for row in f[
 e.image("shots/dinner.png")
 
 d = dish_with(0); lift(d)
-check("an empty one: just the plate", on_row(ROWS[d]) == 31 and v("hp") >> 6 == 0, (objects(), hex(v("hp"))))
-check("... and only that lid came off", count(30) == 5)
+check("an empty one: just the plate", on_row(ROWS[d]) == 21 and v("hp") >> 6 == 0, (objects(), hex(v("hp"))))
+check("... and only that lid came off", count(20) == 5)
 d = dish_with(1); lift(d)
 check("a snake: it shows, and costs a heart", on_row(ROWS[d]) == 10 and v("hp") >> 6 == 1, (objects(), hex(v("hp"))))
 poke("face", v("face") | 1); poke("inv", 6); poke("nInv", 1)
@@ -85,7 +85,7 @@ check("still shut, still progress 2", v("gate") == 0 and v("prog") == 2)
 d = dish_with(2)
 place(40 if d % 2 == 0 else 114, ROWS[d] * 8 - 4); e.run(4)
 check("the key", on_row(ROWS[d]) == 9, objects())
-check("... is progress 3, and the other lids are gone", v("prog") == 3 and count(30) == 0, (v("prog"), objects()))
+check("... is progress 3, and the other lids are gone", v("prog") == 3 and count(20) == 0, (v("prog"), objects()))
 settle()
 check("... and it is saved", e.key.mem[0x7E06] >> 4 == 3, hex(e.key.mem[0x7E06]))
 check("... the doors are open", v("gate") == 1)
@@ -101,7 +101,7 @@ check("... free to walk there too", v("room") == DINNER and v("px") < 65, (v("px
 
 # coming back another day
 arrive(at_progress(3))
-check("the room stays done: no dishes, doors open", count(30) == 0 and v("gate") == 1, objects())
+check("the room stays done: no dishes, doors open", count(20) == 0 and v("gate") == 1, objects())
 check("without the beetle, it is on the floor", objects() == [(1, 40, 17)], objects())
 place(38, 17 * 8 - 6); e.run(8)
 check("... to be picked up", carried() == [1], (carried(), objects()))

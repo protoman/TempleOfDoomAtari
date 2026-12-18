@@ -109,7 +109,7 @@ Line3
     PREFETCH
     jmp RowStart
 
-    IF MAPSET == 1
+    IF MAPSET != 0
 SnakeRow
     lda iter
     sta nIptr
@@ -145,7 +145,7 @@ SnakeRow
     sta COLUP0
     sta COLUP1
     sta WSYNC               ; H1
-    IF MAPSET == 1
+    IF MAPSET != 0
     pla                     ; the HUD cursor, back (see Display)
     sta dropR
     pla
@@ -228,7 +228,7 @@ SnakeRow
     lda room
     sec
     sbc #ROOM_FOREST1
-    cmp #ROOM_HALL-ROOM_FOREST1+1
+    cmp #N_ROOMS-ROOM_FOREST1
     bcs .nothing
     lda stones              ; the forest: a stone and how many he carries, under the icons on the left
     lsr
