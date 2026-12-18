@@ -214,6 +214,9 @@ Hidden Items in the Zone
             # the idol is on the altar
             # taking it moves the altar aside and reveals a ladder down to the Dungeon
             # the ladder works both ways
+            # taking the idol shuts the temple door for good: no way back to the village. The altar does not let you take
+              it without the whip (bought in the village, it is needed in the Dungeon), and says why
+            # game over after that starts at the foot of the ladder, not at the jungle door
 
 - Dungeon Zone
     #ZONE
@@ -262,6 +265,11 @@ Hidden Items in the Zone
 
 - Crossing:
     # cut the rope in time
+    # button smash, you have to press the button fast to cut the rope in time.
+
+- Ending:
+    # show a map with a plane and a line on the path it follows
+    # have a music background
 
 Items:
     Whip: bought in the village store. Shots a short-range projectile that goes away and back to the player, like a boomerang. It can kill enemies, and only shots left and right
