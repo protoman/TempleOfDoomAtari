@@ -232,8 +232,14 @@ Hidden Items in the Zone
         # the whip and the revolver kill them
     # the way on is the mine cart, from where there is no going back
 
-    Built so far: the 8 rooms and their doors, the four combat rooms with their blocks and a snake each, 3 hearts and the
-    game over to the ladder room. Not yet: rats, the three puzzle rooms (empty for now), the clock, the mine cart.
+    Built so far: the 8 rooms and their doors, the four combat rooms with their blocks and a snake or a rat each, 3 hearts
+    and the game over to the ladder room, the wall room (whip breaks the two walls of the vault, from either side; the clock
+    inside is progress 8 + a random hour 0-6) and the sun room: a window with a sill, the sun (double width) rises from behind
+    it, climbs until all of it shows, and sets (7 hours of 16 ticks of 32 frames), then a night with an empty window. The HUD
+    shows the target hour (the clock he took) in the dungeon rooms, and the hour it is in the sun room (hand down at night).
+    In the hour he is waiting for, a tile on the floor lights for a few seconds: the combat room A, B, C or D (hour mod 4)
+    with the way on. Touching the clock on the floor of the sun room picks another hour.
+    Not yet: the insect room, the exit to the mine cart in the lit combat room, the mine cart.
 
     Rooms:
         # Combat rooms (4)
