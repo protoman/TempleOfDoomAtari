@@ -25,7 +25,7 @@ for n, r in rooms.items():
 
 def pf(row, state):
     # state 0: the gates are shut, 1: open, 2: the temple's door (T) shut again, the others open (the idol is taken)
-    solid = [c == "#" or (c == "G" and state == 0) or (c == "T" and state != 1) for c in row]
+    solid = [c == "#" or (c == "G" and state == 0) or (c == "T" and state != 1) or (c == "A" and state == 0) or (c == "B" and state < 2) for c in row]
     pf0 = sum(1 << (4 + c) for c in range(4) if solid[c])
     pf1 = sum(1 << (7 - (c - 4)) for c in range(4, 12) if solid[c])
     pf2 = sum(1 << (c - 12) for c in range(12, 20) if solid[c])
@@ -45,28 +45,32 @@ zoned = ("village", "bar", "temple", "common", "mayor", "store", "cemetery", "sq
 def mapset(n):
     return 1 if n.startswith("forest") else 2 if n in ("dinner", "bell", "gallery", "ritual", "library", "hall") or n.startswith("dungeon") else 0
 def emit(f, which):
-    variants, at, owner, marks = [], {}, {}, {}
+    variants, at, owner, marks, third = [], {}, {}, {}, {}
     for n, r in rooms.items():
         if mapset(n) != which:
             at[n] = [0, 0]
             continue
-        gated = any("G" in x or "T" in x for x in r)
+        gated = any("G" in x or "T" in x or "A" in x for x in r)
         key = tuple(r)
         if key not in owner:
             owner[key] = len(variants)
-            for st in ((0, 1, 2) if any("T" in x for x in r) else (0, 1) if gated else (0,)):
+            for st in ((0, 1, 2) if any("T" in x or "A" in x for x in r) else (0, 1) if gated else (0,)):
                 variants.append([pf(x.replace("b", "#").replace("p", "#"), st) for x in r])
         o = owner[key]
         at[n] = [o, o + gated]
-        if any("T" in x for x in r):
-            at["testroom"] = [o + 2, 0]        # set 2 has no test room: its slot says where the shut door's variant is
+        if any("T" in x or "A" in x for x in r):
+            # set 2 has no test room: its two slots say where the third variant of the dinner room (door shut) and of
+            # the wall room (both walls broken) are
+            third["wall" if "A" in "".join(r) else "dinner"] = o + 2
         if n == "plane":
             marks[o] = {row_a + 1: t for t, row_a in enumerate(MARKS["plane"], 1)}
         elif n.startswith(zoned) and r[9][0] in ".G":
             marks[o] = {9: 1, 10: 1, 11: 1}    # the ball over a closed side exit: rows 9 and 10
             marks[o + gated] = marks[o]        # ... with the gate open too
-            if any("T" in x for x in r):
+            if any("T" in x or "A" in x for x in r):
                 marks[o + 2] = marks[o]
+    if third:
+        at["testroom"] = [third.get("dinner", 0), third.get("wall", 0)]
     test = which == 0
     n_real = owner[tuple(rooms["testroom"])] if test else len(variants)
     assert n_real + (2 if test else 0) == len(variants) or not test, "the test room must come last in its set"
@@ -200,6 +204,37 @@ for n in ("slot",):                                                  # id 29
 def snake_frame(k):
     wave = groups["snake"]
     return [wave[(i - 2 * k) % 14] for i in range(14)]
+import math
+sun = ["...##...", ".#.##.#.", "..####..", ".######.", "########", "########", "########", "########", ".######.", "..####..", ".#.##.#.", "...##..."]
+night = [".######.", "#......#", "#..##..#", "#..##..#", ".######."]      # the clock at night: the hand straight down
+def clock6(h):
+    g = [list(r) for r in ["..####..", ".#....#.", ".#....#.", ".#....#.", ".#....#.", "..####.."]]
+    th = math.pi - h * math.pi / 6                  # hour 0 is the sun coming up on the left, 3 noon, 6 going down on the right
+    c = math.cos(th)
+    tx = min(3, max(0, int(math.floor(2 + 2 * c + (0.5 if c > 0.1 else -0.5 if c < -0.1 else 0)))))
+    ty = min(3, max(0, int(round(2 - 2 * math.sin(th)))))
+    n = max(abs(tx - 2), abs(ty - 2)) or 1
+    for i in range(n + 1):
+        g[1 + round(2 + (ty - 2) * i / n)][2 + round(2 + (tx - 2) * i / n)] = "#"
+    return ["".join(r) for r in g]
+def room_clock(h):
+    g = [list(r) for r in ["..####..", ".#....#.", "#......#", "#......#", "#......#", "#......#", ".#....#.", "..####.."]]
+    th = math.pi - h * math.pi / 6                  # hour 0 is the sun coming up on the left, 3 noon, 6 going down on the right
+    for i in range(1, 7):
+        t = i / 6 * 3.0
+        x = min(6, max(1, int(round(3.5 + t * math.cos(th) - 0.5))))
+        y = min(6, max(1, int(round(3.5 - t * math.sin(th) - 0.5))))
+        g[y][x] = "#"
+    return ["".join(r) for r in g]
+def hud_clock(h):
+    g = [list(r) for r in [".######.", "#......#", "#......#", "#......#", ".######."]]
+    th = math.pi - h * math.pi / 6
+    for i in range(1, 7):
+        t = i / 6
+        x = min(6, max(1, int(round(3.5 + t * 2.6 * math.cos(th) - 0.5))))
+        y = min(3, max(1, int(round(2 - t * 1.6 * math.sin(th)))))
+        g[y][x] = "#"
+    return ["".join(r) for r in g]
 glyph_ids = items + ["bonfire", "person_bottom"] + [n + "_top" for n in tall] + [n + "_lo" for n in lowers] + ["slot", "snake", "snake2"]      # ids 1..31
 
 with open(out / "sprites.inc", "w") as f:
@@ -215,24 +250,28 @@ with open(out / "sprites.inc", "w") as f:
     # floor items, top line first. Block 0 is empty, and one extra empty block follows.
     f.write("    align 256\nItemGfx:\n    IF MAPSET == 2\n")
     # the temple's copy: the dishes of the dinner room, in ids it has no use for otherwise
-    temple = dict(zip((9, 10, 20, 21, 11, 12, 13, 14, 15, 16, 17, 18, 19), ("dish_key", "dish_snake", "dish", "dish_empty", "bell", "bell", "bell", "bell", "idol", "ladder", "idol_left", "idol_right", "books")))
+    temple = dict(zip((9, 10, 20, 21, 11, 12, 13, 14, 15, 16, 17, 18, 19, 29), ("dish_key", "dish_snake", "dish", "dish_empty", "bell", "bell", "bell", "bell", "idol", "ladder", "idol_left", "idol_right", "books", "clock")))
     tl = ["00000000"] * 8
     for i, n in enumerate(glyph_ids, 1):
         g_ = [blank, blank] + groups[temple[i]] if i in temple else full[n]
         tl += [l.replace(".", "0").replace("#", "1") for l in g_]
-    # the dungeon's rat, two frames in the glyphs of ids 22-28 (people's lower halves, never in the temple): 9 empty lines
-    # before each frame and 14 after (the rows it is drawn in reach 21 lines past its first), as the snake's
+    # id 22: the sun room's lit tile, a solid bar 6 wide (drawn double width: 12, as wide as a slab of the floor) from line 2
+    tl[176:184] = ["00000000"] * 2 + ["01111110"] * 6
+    for h, gid in enumerate((23, 24, 25, 29, 26, 27, 28)):          # the sun room's clock on the floor, a picture a daylight hour: ids 23-28 and 29
+        tl[8 * gid:8 * gid + 8] = ["00000000"] * 2 + [l.replace(".", "0").replace("#", "1") for l in clock6(h)]
     rat = (["..##....", ".####...", "#######.", ".#######", "..#####.", "..#..#..", ".#....#.", "........"],      # from the side, looking left
            ["..##....", ".####...", "#######.", ".#######", "..#####.", "...##...", "..#..#..", "........"])
-    tl[176:230] = ["00000000"] * 9 + [l.replace(".", "0").replace("#", "1") for l in rat[0]] + ["00000000"] * 14 + [l.replace(".", "0").replace("#", "1") for l in rat[1]] + ["00000000"] * 14
     for l in tl:
         f.write(byte(l) + "\n")
-    f.write("    ds 16, 0\nSnakeGfx:\n")
+    f.write("SnakeGfx:\n")                       # (its first 9 lines are empty: the extra empty block the table needs after its last glyph)
     sdata = ["00000000"] * (9 + 7 * 23 + 8 - 9 + 9)       # the dungeon's snake: its 7 frames one after the other, as in the forest
     for k in range(7):
         sdata[23 * k + 9:23 * k + 23] = [r.replace(".", "0").replace("#", "1") for r in snake_frame(k)]
     for l in sdata[:9 + 7 * 23 + 8 - 9 + 9 - 9]:
         f.write(byte(l) + "\n")
+    f.write("SprGfx:\n")                       # the rats' two frames and the sun room's sun, drawn by player 1 like the snake: 9 empty lines
+    for l in ["........"] * 9 + rat[0] + ["........"] * 14 + rat[1] + ["........"] * 14 + sun + ["........"] * 11:      # before a frame (the rows it is
+        f.write(byte(l.replace(".", "0").replace("#", "1")) + "\n")                                                    # drawn in reach 21 lines past its first)
     f.write("    ENDIF\n    IF MAPSET == 0\n")
     f.write("    ds 8, 0\n")
     for n in glyph_ids:
@@ -269,7 +308,13 @@ with open(out / "sprites.inc", "w") as f:
         for y in range(6):
             f.write(byte((stone[y] + "." + rows_[y]).replace(".", "0").replace("#", "1")) + "\n")
         f.write("    .byte 0, 0\n")
+    f.write("    IF MAPSET == 2\n")
+    for h in range(8):                                   # the HUD's clock in the dungeon (hours 0-6, then the empty one), 5 lines each
+        for l in (hud_clock(h) if h < 7 else ["........"] * 5):
+            f.write(byte(l.replace(".", "0").replace("#", "1")) + "\n")
+    f.write("    ENDIF\n")
     # HUD icons, bottom line first (the 48 pixel loop counts down)
+    f.write('    include "dtables.inc"\n')              # (the colour tables: in the gap before the icons\' page)
     f.write("    align 256\nIcons:\n")
     f.write("    ds 8, 0\n")
     for n in items:

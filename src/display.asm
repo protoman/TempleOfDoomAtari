@@ -133,19 +133,22 @@ VBlankWork subroutine
 .noForest
     lda room
     sec
-    sbc #ROOM_VILLAGE
     IF MAPSET == 2
-    cmp #N_ROOMS-ROOM_VILLAGE   ; (only for the plugs: the colours below the dinner room are set further down)
+    sbc #ROOM_DINNER        ; (the temple's tables start at the dinner room)
+    cmp #N_ROOMS-ROOM_DINNER    ; (only for the plugs: the colours below the dinner room are set further down)
     ELSE
+    sbc #ROOM_VILLAGE
     cmp #17
     ENDIF
     bcs .noVillage
     tax
+    IF MAPSET != 2
     cmp #ROOM_STORE-ROOM_VILLAGE
     bne .notStore
     ldy #5
     sty NUSIZ1              ; what the store sells is shown big
 .notStore
+    ENDIF
     lda VilPF,x
     sta COLUPF
     lda VilBG,x
@@ -203,6 +206,11 @@ VBlankWork subroutine
 .lit
     sta COLUPF
     sty COLUBK
+    lda room
+    cmp #ROOM_DUNGEON_SUN
+    bne .noTemple
+    lda #5                  ; the sun room: the sun, and the tile and clock on the floor, are double width
+    sta NUSIZ1
 .noTemple
     ENDIF
     IF MAPSET != 0
@@ -222,8 +230,22 @@ VBlankWork subroutine
     sta HMCLR
     lda room                ; the tables of this room, gate open or closed
     asl
+    IF MAPSET == 2
+    tax
+    lda room                ; (in the dungeon only the wall room has one: in the others it is left over from it)
+    cmp #ROOM_DUNGEON_A
+    bcc .gated
+    cmp #ROOM_DUNGEON_WALL
+    bne .ungated
+.gated
+    txa
     ora gate
     tax
+.ungated
+    ELSE
+    ora gate
+    tax
+    ENDIF
     IF MAPSET == 2
     cpx #ROOM_DINNER*2+1    ; the dinner room once the idol is taken: its door to the forest is shut for good
     bne .doorOpen
@@ -232,6 +254,13 @@ VBlankWork subroutine
     bcc .doorOpen
     ldx #ROOM_TESTROOM*2    ; (the test room's slot: it has none in this set)
 .doorOpen
+    cpx #ROOM_DUNGEON_WALL*2    ; the wall room with both walls broken (gate 2, which the ORA above lost: 62 | 2 = 62)
+    bne .wallsUp
+    lda gate
+    cmp #2
+    bne .wallsUp
+    ldx #ROOM_TESTROOM*2+1
+.wallsUp
     ENDIF
     lda VariantBase,x       ; the number of the list: its address is RoomRows + 20 * that
     sta rowPtr
@@ -326,12 +355,20 @@ IdColor:
     .byte $8E, $8E, $8E, $8E, $8E, $8E, $0E, $C8        ; 11-18: people, guard, priest, mayor
     ENDIF
     IF MAPSET == 2
-    .byte $28, $0C, $0A, COL_ITEM, $00                  ; 19: books, 20 a covered dish, 21 an empty plate
+    .byte $28, $0C, $0A, COL_ITEM, COL_ITEM             ; 19: books, 20 a covered dish, 21 an empty plate, 22 the lit tile, 23 a clock
     ELSE
     .byte $0A, $0E, COL_ITEM, COL_ITEM, $00             ; 19-23: statue, ghost, the store's goods, the passage
     ENDIF
+    IF MAPSET == 2
+    ds 5, COL_ITEM                                      ; 24-28: clocks (the sun room's), one for each hour
+    ELSE
     .byte $0A, $0E, COL_ITEM, COL_ITEM, $00             ; 24-28: their lower halves
+    ENDIF
+    IF MAPSET == 2
+    .byte COL_ITEM                                      ; 29: the clock
+    ELSE
     .byte $04                                           ; 29: an empty slot (LIT: a stone is in it)
+    ENDIF
     .byte $1C, $1C                                      ; 30-31: a snake
     ds $40-32, 0
     IF MAPSET == 2
@@ -341,47 +378,37 @@ IdColor:
     ELSE
     ds 19, COL_ITEM                                     ; the same ids, LIT
     ENDIF
+    IF MAPSET == 2
+    .byte $0A, $02, COL_ITEM, $1E, $00                  ; (lit: id 22 is the sun room's tile)
+    ELSE
     .byte $0A, $02, COL_ITEM, COL_ITEM, $00
+    ENDIF
     .byte $0A, $02, COL_ITEM, COL_ITEM, $00
+    IF MAPSET == 2
+    .byte $06                                           ; (id 29 in the sun room at night: a dim clock)
+    ELSE
     .byte $0E
+    ENDIF
 
 HeartGfx:                   ; bottom line first
     .byte $10, $38, $7C, $FE, $6C
 
     include "../gen/sprites.inc"
 
-    IF MAPSET == 2
-TemplePF:                   ; bells, gallery (pits and walls alike), ritual, dungeon, library, hall, and the dungeon's rooms
-    .byte $28, $00, $36, $23, $F4, $08, $43, $A3, $63, $13, $83, $F3, $C3
-TempleBG:
-    .byte $00, $F4, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-    ENDIF
-
-; (after the sprites: ahead of them there is no room to spare before their page)
-; Mayapore, by room: walls, ground, and the closed side exit to plug (0 none, 1 left, 2 right)
-VilPF:
-    .byte $C6, $24, $1A, $28, $64, $A6, $06, $0C
-    ds 7, $C4
-    .byte $18, $06
-VilBG:
-    .byte $E2, $00, $42, $F2, $00, $00, $D0, $E4
-    ds 8, $D0
-    .byte $00
-VilBall:
-    .byte 1, 0, 0, 2, 1, 0, 0, 2
-    IF MAPSET == 2
-    .byte 1, 0, 0, 2, 1, 0, 0, 2
-    .byte 1, 0, 2, 0, 0, 1, 2, 1                        ; dinner, test room, bells, gallery, ritual, dungeon, library, hall
-    .byte 0, 0, 2, 1, 0, 0, 2                           ; the dungeon: A, insect, B, wall, C, sun, D
-    ELSE
-    .byte 1, 0, 0, 2, 1, 0, 0, 2, 0
-    ENDIF
-
+; (the colour and plug tables, the snake's pointer tables: dtables.inc, in the gap that the HUD icons' page alignment leaves)
 
     IF MAPSET != 0
 ; the snake: iter/dropR = its animation frame, offset so that Y (the screen line) indexes it. snakeY + 2 is its top line.
 SnakePtr subroutine
     IF MAPSET == 2
+    lda room                ; the sun room: the sun, one picture
+    cmp #ROOM_DUNGEON_SUN
+    bne .notSun
+    ldx #9
+    lda #0
+    sta REFP1
+    beq .same
+.notSun
     lda room                ; the dungeon's rooms B and D have a rat in place of the snake
     sec
     sbc #ROOM_DUNGEON_A
@@ -435,10 +462,12 @@ SnakePtr subroutine
     IF MAPSET == 2
 SnakeLo:
     .byte <(SnakeGfx+7), <(SnakeGfx+30), <(SnakeGfx+53), <(SnakeGfx+76), <(SnakeGfx+99), <(SnakeGfx+122), <(SnakeGfx+145)
-    .byte <(ItemGfx+183), <(ItemGfx+205)      ; the rat's two
+    .byte <(SprGfx+7), <(SprGfx+29)           ; the rat's two
+    .byte <(SprGfx+51)
 SnakeHi:
     .byte >(SnakeGfx+7), >(SnakeGfx+30), >(SnakeGfx+53), >(SnakeGfx+76), >(SnakeGfx+99), >(SnakeGfx+122), >(SnakeGfx+145)
-    .byte >(ItemGfx+183), >(ItemGfx+205)
+    .byte >(SprGfx+7), >(SprGfx+29)
+    .byte >(SprGfx+51)
     ELSE
 SnakeLo:
     .byte <(ItemGfx+119), <(ItemGfx+142), <(ItemGfx+279), <(ItemGfx+199), <(ItemGfx+247), <(ItemGfx+302), <(ItemGfx+325)

@@ -123,6 +123,7 @@ PR_BELL     = 4         ; finished the bells, and has the camera
 PR_HALL     = 5         ; turned the statues: the way down to the gallery is open
 PR_GALLERY  = 6         ; crossed the dark gallery
 PR_IDOL     = 7         ; took the idol: the ladder to the dungeon is open
+PR_CLOCK    = 8         ; took the clock from the vault (kept in the game, not in a password: those keep three bits)
 PR_MAX      = 7
 
 ; the dinner room's objects (only the temple's display has pictures for them)
@@ -137,6 +138,8 @@ ID_LADDER   = 16
 ID_STATUE_L = 17        ; a statue looking left, and the same one looking right
 ID_STATUE_R = 18
 ID_BOOKS    = 19
+ID_TILE     = 22        ; the temple: a solid bar (the sun room's lit tile)
+ID_CLOCK    = 29        ; the dungeon's wall room (the temple's glyph for id 29; the forest has its stone slot there)
 
 FOREST_BANK = 4         ; the display again, with the second set of maps (tools/splice.py)
 DIALOG_BANK = 5         ; dialog text and its display (dialog.asm)

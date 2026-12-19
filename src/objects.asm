@@ -68,6 +68,8 @@ StaticObjs:
     .byte ROOM_BELL, ID_BELL+2,            32-BIAS, 14
     .byte ROOM_BELL, ID_BELL+3,           120-BIAS, 16
     .byte ROOM_RITUAL, ID_IDOL,            76-BIAS,  7
+    .byte ROOM_DUNGEON_WALL, ID_CLOCK,     76-BIAS,  9
+    .byte ROOM_DUNGEON_SUN, ID_CLOCK,      72-BIAS, 18
     .byte ROOM_HALL, ID_STATUE_R,          32-BIAS,  4
     .byte ROOM_HALL, ID_STATUE_L,         120-BIAS,  6
     .byte ROOM_HALL, ID_STATUE_R,          32-BIAS, 13

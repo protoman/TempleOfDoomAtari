@@ -232,7 +232,47 @@ SnakeRow
     sec
     sbc #ROOM_FOREST1
     cmp #N_ROOMS-ROOM_FOREST1
+    IF MAPSET == 2
+    bcc .hudIn
+    jmp .nothing
+.hudIn
+    ELSE
     bcs .nothing
+    ENDIF
+    IF MAPSET == 2
+    lda room                ; the temple: the gallery counts its film, the dungeon shows a clock, the rest shows nothing
+    cmp #ROOM_DUNGEON_A
+    bcs .dunHud
+    cmp #ROOM_GALLERY
+    beq .counted
+    lda #0
+    sta tmp                 ; (the mask of the digit lines)
+    sta tmp2
+    sta WSYNC               ; (the counting of the gallery takes the rest of this line and a good part of the next: the same time)
+    beq .hudSet
+.dunHud
+    lda #35                 ; the clock he took, with the hour the sun room will show the way out at (the empty one until he has it)
+    ldx prog
+    cpx #PR_CLOCK
+    bcc .clockT
+    txa
+    sec
+    sbc #PR_CLOCK
+    sta tmp2
+    asl
+    asl
+    clc
+    adc tmp2
+.clockT
+    clc
+    adc #48
+    sta tmp2
+    lda #$FF
+    sta tmp
+    sta WSYNC
+    bne .hudSet
+.counted
+    ENDIF
     lda stones              ; the forest: a stone and how many he carries, under the icons on the left
     lsr
     lsr
@@ -257,6 +297,11 @@ SnakeRow
     asl
     asl
     sta tmp2
+    IF MAPSET == 2
+    lda #$FF
+    sta tmp
+    ENDIF
+.hudSet
     lda #COL_HUD
     sta COLUP0
     lda #HUD_X
@@ -279,13 +324,8 @@ SnakeRow
 .digit
     sta WSYNC               ; H26-H30
     IF MAPSET == 2
-    lda room                ; the temple: hearts, and in the gallery how much film is left
-    cmp #ROOM_GALLERY
-    bne .noFilm
-    lda StoneCtr,y
-    .byte $2C               ; (skip the next one)
-.noFilm
-    lda #0
+    lda StoneCtr,y          ; the temple: hearts, and in the gallery how much film is left, in the dungeon the clock
+    and tmp                 ; (nothing in the other rooms: tmp is 0)
     ELSE
     lda StoneCtr,y
     ENDIF
