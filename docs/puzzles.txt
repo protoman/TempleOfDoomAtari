@@ -234,11 +234,12 @@ Hidden Items in the Zone
 
     Built so far: the 8 rooms and their doors, the four combat rooms with their blocks and a snake or a rat each, 3 hearts
     and the game over to the ladder room, the wall room (whip breaks the two walls of the vault, from either side; the clock
-    inside is progress 8 + a random hour 0-6) and the sun room: a window with a sill, the sun (double width) rises from behind
-    it, climbs until all of it shows, and sets (7 hours of 16 ticks of 32 frames), then a night with an empty window. The HUD
-    shows the target hour (the clock he took) in the dungeon rooms, and the hour it is in the sun room (hand down at night).
-    In the hour he is waiting for, a tile on the floor lights for a few seconds: the combat room A, B, C or D (hour mod 4)
-    with the way on. Touching the clock on the floor of the sun room picks another hour.
+    inside is progress 8 + a random hour 0-6) and the sun room: a window in the middle of the room (free room around it), the
+    sun (double width) rises from behind its sill, climbs until all of it shows, and sets (7 hours of 16 ticks of 32 frames),
+    then a night with an empty window. The clock on the floor of the sun room shows the hour it is (dim at night). The clock
+    he took is in the HUD of the dungeon rooms, static: the hour the way on will be shown. Coming into the sun room picks a
+    new target hour. In that hour a yellow bar lights on a slab of the floor for four seconds, with a sound: the combat room
+    A, B, C or D (hour mod 4) with the way on.
     Not yet: the insect room, the exit to the mine cart in the lit combat room, the mine cart.
 
     Rooms:
@@ -259,8 +260,9 @@ Hidden Items in the Zone
         # Sun room
             # a big window, where the sun rises and sets over and over (slowly)
             # on the floor, 4 x 2 tiles: the rooms of the dungeon
-            # the clock shows a random hour of the day on its own icon (a single pointer, like a sundial). Using it again
-              picks another
+            # the clock he took in the wall room (in the HUD, static) shows the hour of the day to wait for, with a single
+              pointer. A new hour is picked each time he comes into the room
+            # a clock on the floor of the room shows the hour it is now, and updates as the sun moves
             # you have to wait until the sun gets to that hour: then it lights one tile for a few seconds, the room that
               has the exit (only a combat room, picked at the same time as the hour). Miss it and wait for the next day
             # go to that room: the exit to the mine cart is there
